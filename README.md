@@ -24,24 +24,24 @@ O perfil fica no documento `usuarios/{uid}`, no campo `perfil`, e é definido pe
 
 | Perfil | E-mail |
 |---|---|
-| Supervisor | _(preencher)_ |
-| Operador | _(preencher)_ |
+| Supervisor | `ciclanosupervisor@exemplo.com` |
+| Operador | `fulano.operador@exemplo.com` |
 
 As senhas de demonstração são passadas ao professor e ao grupo por um canal privado e não ficam no repositório.
 
 ## Telas
 
-Os prints ficam em [`DOCS/prints`](DOCS/prints) e nas pastas de evidências de cada história em [`DOCS/evidencias`](DOCS/evidencias).
+Prints feitos no APK de debug 0.1.0, num Android 13 (Pixel 7). Cada história guarda as suas evidências em [`DOCS/evidencias`](DOCS/evidencias).
 
 | Tela | Print |
 |---|---|
-| Login e cadastro | _(adicionar)_ |
-| Cadastro de modelo (supervisor) | _(adicionar)_ |
-| Checklist da máquina (operador) | _(adicionar)_ |
-| Observação obrigatória | _(adicionar)_ |
-| Painel do dia (supervisor) | _(adicionar)_ |
-| Histórico da máquina | _(adicionar)_ |
-| Desbloqueio com justificativa | _(adicionar)_ |
+| Login e cadastro | <img src="DOCS/evidencias/c1-c2/a1-email-invalido.png" width="200" alt="Criar conta com e-mail inválido"> |
+| Cadastro de modelo (supervisor) | <img src="DOCS/evidencias/c1-c2/b3-modelo-preenchido.png" width="200" alt="Cadastro do modelo torno"> |
+| Checklist da máquina (operador) | <img src="DOCS/evidencias/c1-c2/c2-formulario.png" width="200" alt="Checklist da Torno 01"> |
+| Observação obrigatória | <img src="DOCS/evidencias/c1-c2/c5-rotacao-formulario.png" width="320" alt="Item não conforme com observação"> |
+| Painel do dia (supervisor) | _(adicionar com os testes da C5)_ |
+| Histórico da máquina | _(adicionar com os testes da C6)_ |
+| Desbloqueio com justificativa | _(adicionar com os testes da C4)_ |
 
 ## Desenvolvimento local
 

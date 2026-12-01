@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pending_access"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="24dp"
+    android:background="@drawable/turno_machine_card"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:visibility="gone">
+
+    <TextView
+        android:id="@+id/access_status"
+        style="@style/TextAppearance.TurnoSeguro.Section"
+        android:accessibilityLiveRegion="polite" />
+
+    <Button
+        android:id="@+id/access_refresh"
+        style="@style/Widget.TurnoSeguro.OutlineButton"
+        android:text="@string/access_refresh" />
+
+    <Button
+        android:id="@+id/access_resend"
+        style="@style/Widget.TurnoSeguro.TextButton"
+        android:text="@string/access_resend"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/access_feedback"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/text_on_surface_secondary"
+        android:textSize="14sp" />
+</LinearLayout>

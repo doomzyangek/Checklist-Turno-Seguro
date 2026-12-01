@@ -17,21 +17,25 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.Source;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 final class AdminWorkspace {
     private static final String CODE_PATTERN = "[a-z][a-z0-9-]{0,39}";
     private final MainActivity activity;
     private final LinearLayout panel;
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private String uid;
     private int page;
     private AlertDialog dialog;
 
@@ -40,8 +44,9 @@ final class AdminWorkspace {
         this.panel = panel;
     }
 
-    void show() {
+    void show(String adminUid) {
         if (panel.getVisibility() != View.VISIBLE) {
+            uid = adminUid;
             panel.setVisibility(View.VISIBLE);
             dashboard();
         }
@@ -50,6 +55,7 @@ final class AdminWorkspace {
     void hide() {
         if (panel.getVisibility() == View.VISIBLE) {
             reset();
+            uid = null;
             panel.setVisibility(View.GONE);
         }
     }
@@ -58,6 +64,7 @@ final class AdminWorkspace {
         reset();
         View dashboard = activity.getLayoutInflater().inflate(R.layout.admin_dashboard, panel, true);
         dashboard.findViewById(R.id.admin_machines).setOnClickListener(view -> showEquipment(""));
+        dashboard.findViewById(R.id.admin_access_requests).setOnClickListener(view -> showAccess(""));
     }
 
     private void showEquipment(String feedback) {
@@ -238,6 +245,128 @@ final class AdminWorkspace {
     }
 
     private void doEquipmentWrite(Button button, TextView feedback, Task<Boolean> write, String success, String conflict) {
+        doWrite(button, feedback, write, success, conflict, this::showEquipment);
+    }
+
+    private void showAccess(String feedback) {
+        reset();
+        button("Voltar ao painel").setOnClickListener(view -> dashboard());
+        heading("Solicitações de acesso");
+        button("Atualizar lista").setOnClickListener(view -> showAccess(""));
+        if (!feedback.isEmpty()) {
+            message(feedback);
+        }
+        TextView loading = message("Carregando contas…");
+        int currentPage = page;
+        var requests = db.collection(PendingAccess.COLLECTION)
+                .orderBy("solicitadoEm", Query.Direction.DESCENDING).get(Source.SERVER);
+        var profiles = db.collection("usuarios")
+                .whereIn("perfil", Arrays.asList("operador", "supervisor")).get(Source.SERVER);
+        Tasks.whenAll(requests, profiles).addOnCompleteListener(task -> {
+            if (!isCurrent(currentPage)) {
+                return;
+            }
+            if (!task.isSuccessful()) {
+                loading.setText("Não foi possível consultar as contas. Atualize a lista e tente novamente.");
+                return;
+            }
+            panel.removeView(loading);
+            boolean hasPending = false;
+            for (DocumentSnapshot request : requests.getResult()) {
+                if (!PendingAccess.APPROVED.equals(request.get("estado"))) {
+                    addAccessRequest(request);
+                    hasPending = true;
+                }
+            }
+            if (!hasPending) {
+                message("Nenhuma solicitação de acesso pendente.");
+            }
+            heading("Contas de Operador e Supervisor");
+            if (profiles.getResult().isEmpty()) {
+                message("Nenhuma conta para gerenciar.");
+            }
+            for (DocumentSnapshot profile : profiles.getResult()) {
+                addAccount(profile);
+            }
+        });
+    }
+
+    private void addAccessRequest(DocumentSnapshot request) {
+        String email = request.getString("email");
+        if (email == null || request.getId().equals(uid)) {
+            return;
+        }
+        message(email);
+        if (!PendingAccess.WAITING_APPROVAL.equals(request.get("estado"))) {
+            message(activity.getString(R.string.access_unverified));
+            return;
+        }
+        message("E-mail confirmado · Aguardando aprovação");
+        Button approve = button("Aprovar " + email);
+        TextView feedback = message("");
+        String[] labels = { activity.getString(R.string.operator), activity.getString(R.string.supervisor) };
+        String[] roles = { "operador", "supervisor" };
+        approve.setOnClickListener(view -> dialog = new AlertDialog.Builder(activity)
+                .setTitle("Qual será o perfil de " + email + "?")
+                .setNegativeButton("Cancelar", null)
+                .setItems(labels, (window, index) -> doWrite(approve, feedback,
+                        approveRequest(request, email, roles[index]), "Acesso aprovado.",
+                        "A solicitação mudou. Atualize a lista.", this::showAccess))
+                .show());
+    }
+
+    private Task<Boolean> approveRequest(DocumentSnapshot request, String email, String role) {
+        String approvingUid = uid;
+        var profile = db.collection("usuarios").document(request.getId());
+        return db.runTransaction(transaction -> {
+            var current = transaction.get(request.getReference());
+            if (!PendingAccess.WAITING_APPROVAL.equals(current.get("estado"))
+                    || !email.equals(current.get("email"))) {
+                return false;
+            }
+            Map<String, Object> access = new HashMap<>();
+            access.put("perfil", role);
+            access.put("ativo", true);
+            access.put("email", email);
+            access.put("aprovadoPor", approvingUid);
+            access.put("aprovadoEm", FieldValue.serverTimestamp());
+            transaction.set(profile, access);
+            transaction.update(request.getReference(), "estado", PendingAccess.APPROVED, "perfil", role,
+                    "aprovadoPor", approvingUid, "aprovadoEm", FieldValue.serverTimestamp());
+            return true;
+        });
+    }
+
+    private void addAccount(DocumentSnapshot profile) {
+        String label = profile.get("email") instanceof String address ? address : profile.getId();
+        String role = activity.getString("supervisor".equals(profile.get("perfil"))
+                ? R.string.supervisor : R.string.operator);
+        boolean active = !Boolean.FALSE.equals(profile.get("ativo"));
+        message(label + " · " + role + (active ? " · Ativa" : " · Desativada"));
+        Button action = button((active ? "Desativar " : "Reativar ") + label);
+        TextView feedback = message("");
+        action.setOnClickListener(view -> confirm(active ? "Desativar conta" : "Reativar conta",
+                active ? label + " perderá o acesso. O histórico continuará disponível."
+                        : label + " voltará a ter acesso ao app.",
+                active ? "Desativar" : "Reativar", () -> {
+                    String author = uid;
+                    Task<Boolean> update = db.runTransaction(transaction -> {
+                        var current = transaction.get(profile.getReference());
+                        boolean currentActive = !Boolean.FALSE.equals(current.get("ativo"));
+                        if (!current.exists() || currentActive != active) {
+                            return false;
+                        }
+                        transaction.update(profile.getReference(), "ativo", !active, "situacaoAlteradaPor", author,
+                                "situacaoAlteradaEm", FieldValue.serverTimestamp());
+                        return true;
+                    });
+                    doWrite(action, feedback, update, active ? "Conta desativada." : "Conta reativada.",
+                            "O estado da conta mudou. Atualize a lista.", this::showAccess);
+                }));
+    }
+
+    private void doWrite(Button button, TextView feedback, Task<Boolean> write, String success, String conflict,
+                         Consumer<String> showResult) {
         button.setEnabled(false);
         feedback.setVisibility(View.VISIBLE);
         feedback.setText("Salvando…");
@@ -247,7 +376,7 @@ final class AdminWorkspace {
                 return;
             }
             if (task.isSuccessful() && Boolean.TRUE.equals(task.getResult())) {
-                showEquipment(success);
+                showResult.accept(success);
             } else {
                 button.setEnabled(true);
                 feedback.setText(task.isSuccessful() ? conflict : "Não foi possível salvar. Confira a conexão e as permissões.");

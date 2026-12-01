@@ -16,7 +16,6 @@
     <Button
         android:id="@+id/admin_access_requests"
         style="@style/Widget.TurnoSeguro.OutlineButton"
-        android:enabled="false"
         android:text="@string/admin_access_requests" />
 
 </LinearLayout>

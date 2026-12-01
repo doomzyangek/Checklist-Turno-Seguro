@@ -190,6 +190,8 @@
                 android:orientation="vertical"
                 android:visibility="gone" />
 
+            <include layout="@layout/pending_access" />
+
             <Button
                 android:id="@+id/sign_out"
                 style="@style/Widget.TurnoSeguro.TextButton"

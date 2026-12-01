@@ -4,6 +4,8 @@
     <string name="app_subtitle">Inspeção pré-operacional</string>
     <string name="email">E-mail</string>
     <string name="password">Senha</string>
+    <string name="email_hint">Digite seu e-mail</string>
+    <string name="password_hint">Digite sua senha</string>
     <string name="sign_in">Entrar</string>
     <string name="create_account">Criar conta</string>
     <string name="back_to_sign_in">Voltar para entrar</string>
@@ -22,4 +24,24 @@
     <string name="profile_pending">Seu acesso está pendente. Solicite à equipe do projeto a configuração do seu perfil.</string>
     <string name="operator">Operador</string>
     <string name="supervisor">Supervisor</string>
+    <string name="machine_status_today">Situação das máquinas</string>
+    <string name="machine_today">Hoje</string>
+    <string name="machine_picker_title">Escolha uma máquina</string>
+    <string name="create_model">Cadastrar modelo</string>
+    <string name="machine_status_released">Liberada</string>
+    <string name="machine_status_blocked">Bloqueada</string>
+    <string name="machine_status_pending">Sem inspeção</string>
+    <string name="machine_block_reason">Motivo do bloqueio: %1$s</string>
+    <string name="machine_block_reason_missing">Não informado</string>
+    <string name="machine_card_accessibility">%1$s. %2$s.</string>
+    <string name="machine_card_accessibility_with_type">%1$s. %2$s. %3$s.</string>
+    <string name="machine_card_accessibility_reason">%1$s %2$s</string>
+    <string name="checklist_back">Voltar para máquinas</string>
+    <string name="checklist_item">%1$d. %2$s</string>
+    <string name="checklist_critical">Item crítico</string>
+    <string name="checklist_conforming">Conforme</string>
+    <string name="checklist_nonconforming">Não conforme</string>
+    <string name="checklist_observation">Observação obrigatória</string>
+    <string name="checklist_observation_hint">Descreva o que você encontrou</string>
+    <string name="checklist_send">Enviar inspeção</string>
 </resources>

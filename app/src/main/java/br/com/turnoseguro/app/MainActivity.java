@@ -10,6 +10,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import androidx.core.splashscreen.SplashScreen;
+
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
@@ -40,6 +42,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         applyWindowInsets(findViewById(R.id.screen_root));
@@ -66,7 +69,7 @@ public final class MainActivity extends Activity {
         submit.setOnClickListener(view -> submitCredentials());
         switchMode.setOnClickListener(view -> {
             registering = !registering;
-            formMessage.setText(null);
+            showFormMessage(0);
             email.setError(null);
             password.setError(null);
             updateForm();
@@ -101,7 +104,8 @@ public final class MainActivity extends Activity {
     }
 
     private void updateForm() {
-        formTitle.setText(registering ? R.string.create_account : R.string.sign_in);
+        formTitle.setText(R.string.create_account);
+        formTitle.setVisibility(registering ? View.VISIBLE : View.GONE);
         submit.setText(registering ? R.string.create_account : R.string.sign_in);
         switchMode.setText(registering ? R.string.back_to_sign_in : R.string.create_account);
     }
@@ -112,7 +116,7 @@ public final class MainActivity extends Activity {
         }
         String address = email.getText().toString().trim();
         String secret = password.getText().toString();
-        formMessage.setText(null);
+        showFormMessage(0);
 
         if (!Patterns.EMAIL_ADDRESS.matcher(address).matches()) {
             email.setError(getString(R.string.invalid_email));
@@ -139,9 +143,14 @@ public final class MainActivity extends Activity {
             submit.setEnabled(true);
             switchMode.setEnabled(true);
             if (!result.isSuccessful()) {
-                formMessage.setText(authError(result.getException()));
+                showFormMessage(authError(result.getException()));
             }
         });
+    }
+
+    private void showFormMessage(int message) {
+        formMessage.setText(message == 0 ? null : getString(message));
+        formMessage.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
     }
 
     private int authError(Exception error) {
@@ -168,7 +177,7 @@ public final class MainActivity extends Activity {
         }
 
         password.setText(null);
-        formMessage.setText(null);
+        showFormMessage(0);
         registering = false;
         updateForm();
         accountTitle.setText(R.string.account_title);

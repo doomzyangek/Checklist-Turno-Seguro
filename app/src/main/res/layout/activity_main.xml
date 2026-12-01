@@ -13,50 +13,87 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textColor="@color/industrial_blue"
-            android:textSize="34sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/app_subtitle"
-            android:textColor="@color/graphite"
-            android:textSize="18sp" />
-
         <LinearLayout
             android:id="@+id/auth_form"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
             android:orientation="vertical"
             android:visibility="gone">
 
+            <ImageView
+                android:layout_width="88dp"
+                android:layout_height="88dp"
+                android:layout_gravity="center_horizontal"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/turno_seguro_logo" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="@string/app_name"
+                android:textColor="@color/text_primary"
+                android:textSize="32sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:text="@string/app_subtitle"
+                android:textColor="@color/text_secondary"
+                android:textSize="16sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="20dp"
+                android:background="@color/divider"
+                android:importantForAccessibility="no" />
+
             <TextView
                 android:id="@+id/form_title"
-                style="@style/TextAppearance.TurnoSeguro.Section" />
+                style="@style/TextAppearance.TurnoSeguro.Section"
+                android:visibility="gone" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/email"
+                android:text="@string/email"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <EditText
                 android:id="@+id/email"
+                style="@style/Widget.TurnoSeguro.CredentialField"
+                android:autofillHints="emailAddress"
+                android:hint="@string/email_hint"
+                android:inputType="textEmailAddress"
+                android:maxLines="1" />
+
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:autofillHints="emailAddress"
-                android:hint="@string/email"
-                android:inputType="textEmailAddress"
-                android:minHeight="48dp" />
+                android:layout_marginTop="16dp"
+                android:labelFor="@id/password"
+                android:text="@string/password"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <EditText
                 android:id="@+id/password"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                style="@style/Widget.TurnoSeguro.CredentialField"
                 android:autofillHints="password"
-                android:hint="@string/password"
+                android:hint="@string/password_hint"
                 android:inputType="textPassword"
-                android:minHeight="48dp"
+                android:maxLines="1"
                 android:saveEnabled="false" />
 
             <TextView
@@ -64,7 +101,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite"
-                android:textColor="@color/blocked_red" />
+                android:textColor="@color/error_text"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/submit"
@@ -72,11 +110,7 @@
 
             <Button
                 android:id="@+id/switch_mode"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:textColor="@color/industrial_blue" />
+                style="@style/Widget.TurnoSeguro.TextButton" />
         </LinearLayout>
 
         <LinearLayout
@@ -87,17 +121,58 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <TextView
-                android:id="@+id/account_title"
-                style="@style/TextAppearance.TurnoSeguro.Section" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="12dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/turno_seguro_logo" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/app_name"
+                        android:textColor="@color/text_primary"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/account_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/account_message"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:accessibilityLiveRegion="polite"
-                android:textColor="@color/graphite"
-                android:textSize="16sp" />
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:background="@color/divider"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
                 android:id="@+id/checklist_workspace"
@@ -109,7 +184,8 @@
 
             <Button
                 android:id="@+id/sign_out"
-                style="@style/Widget.TurnoSeguro.PrimaryButton"
+                style="@style/Widget.TurnoSeguro.TextButton"
+                android:layout_width="wrap_content"
                 android:text="@string/sign_out" />
         </LinearLayout>
     </LinearLayout>

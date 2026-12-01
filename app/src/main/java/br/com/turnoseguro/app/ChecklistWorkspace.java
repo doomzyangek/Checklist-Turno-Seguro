@@ -373,7 +373,17 @@ final class ChecklistWorkspace {
                 return;
             }
             if (InspectionStore.BLOCKED.equals(machine.get("status")) && operationId == null) {
-                message.setText("Máquina bloqueada. Solicite a liberação ao supervisor.");
+
+                String motivo = machine.getString("motivoBloqueio");
+
+                message.setText(
+                        "Máquina bloqueada.\n\n"
+                                + "Motivo do bloqueio:\n"
+                                + (motivo != null && !motivo.isEmpty()
+                                ? motivo : "Não informado")
+                                + "\n\nSolicite a liberação ao supervisor."
+                );
+
                 return;
             }
             db.collection("modelos").document(type).get(Source.SERVER).addOnCompleteListener(modelTask -> {
@@ -746,7 +756,36 @@ final class ChecklistWorkspace {
                     ? HISTORY_DATE.format(time.toDate().toInstant()) : "Data indisponível";
             String outcome = InspectionStore.BLOCKED.equals(result) ? "Bloqueada"
                     : InspectionStore.RELEASED.equals(result) ? "Liberada" : "Resultado indisponível";
-            holder.row.setText(operator + "\n" + when + " · " + outcome);
+            StringBuilder detalhes = new StringBuilder();
+
+            Object respostas = inspection.get("respostas");
+            Object itens = inspection.get("itens");
+
+            if (respostas instanceof List<?> listaRespostas
+                    && itens instanceof List<?> listaItens) {
+
+                for (int i = 0; i < Math.min(listaRespostas.size(), listaItens.size()); i++) {
+
+                    if (listaRespostas.get(i) instanceof Map<?, ?> resposta
+                            && listaItens.get(i) instanceof Map<?, ?> item) {
+
+                        Object observacao = resposta.get("observacao");
+
+                        if (Boolean.FALSE.equals(resposta.get("conforme"))
+                                && observacao instanceof String texto
+                                && !texto.isEmpty()) {
+
+                            detalhes.append("\n\n")
+                                    .append(item.get("texto"))
+                                    .append("\nObservação: ")
+                                    .append(texto);
+                        }
+                    }
+                }
+            }
+
+            holder.row.setText(operator + "\n" + when
+                    + " · " + outcome + detalhes.toString());
         }
 
         @Override
@@ -787,8 +826,18 @@ final class ChecklistWorkspace {
             boolean blocked = InspectionStore.BLOCKED.equals(machine.get("status"));
             boolean supervisor = "supervisor".equals(role);
             String status = dailyStatus(machine);
-            holder.button.setText(supervisor ? label + " · " + status
-                    : blocked ? label + " · Bloqueada" : label);
+            String motivo = machine.getString("motivoBloqueio");
+
+            String buttonText = supervisor ? label + " · " + status
+                    : blocked ? label + " · Bloqueada" : label;
+
+            if (blocked) {
+                buttonText += "\nMotivo do bloqueio: "
+                        + (motivo != null && !motivo.isEmpty()
+                        ? motivo : "Não informado");
+            }
+
+            holder.button.setText(buttonText);
             int background = blocked ? R.color.blocked_red
                     : supervisor && "Liberada".equals(status) ? R.color.released_green
                     : R.color.surface;

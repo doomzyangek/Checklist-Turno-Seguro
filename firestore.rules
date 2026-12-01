@@ -76,6 +76,37 @@ service cloud.firestore {
         ? 'bloqueada' : 'liberada';
     }
 
+    function reasonAt(items, answers, i) {
+      return criticalFailure(items, answers, i)
+        ? items[i].texto + ': ' + answers[i].observacao
+        : '';
+    }
+
+    function joinReasons(a, b) {
+      return a == '' ? b : (b == '' ? a : a + '\n' + b);
+    }
+
+    function blockingReason(items, answers) {
+      return joinReasons(
+        joinReasons(
+          joinReasons(reasonAt(items, answers, 0),
+                      reasonAt(items, answers, 1)),
+          joinReasons(reasonAt(items, answers, 2),
+                      reasonAt(items, answers, 3))
+        ),
+        joinReasons(
+          joinReasons(reasonAt(items, answers, 4),
+                      reasonAt(items, answers, 5)),
+          joinReasons(
+            joinReasons(reasonAt(items, answers, 6),
+                        reasonAt(items, answers, 7)),
+            joinReasons(reasonAt(items, answers, 8),
+                        reasonAt(items, answers, 9))
+          )
+        )
+      );
+    }
+
     function validInspection(data, id) {
       let previous = get(machinePath(data.maquinaId)).data;
       let updated = getAfter(machinePath(data.maquinaId)).data;
@@ -89,7 +120,8 @@ service cloud.firestore {
         && updated.ultimaInspecaoId == id && updated.ultimaInspecaoEm == request.time
         && updated.status == data.resultado
         && data.itens == items && validItems(items) && answersMatch(items, data.respostas)
-        && data.resultado == inspectionResult(items, data.respostas);
+        && data.resultado == inspectionResult(items, data.respostas)
+        && updated.motivoBloqueio == blockingReason(items, data.respostas);
     }
 
     function validRelease(data, id) {
@@ -133,13 +165,23 @@ service cloud.firestore {
 
     match /maquinas/{id} {
       allow get, list: if hasProfile('operador') || hasProfile('supervisor');
-      allow update: if hasProfile('operador') && resource.data.get('status', '') != 'bloqueada'
+
+      allow update: if hasProfile('operador')
+        && resource.data.get('status', '') != 'bloqueada'
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'ultimaInspecaoId', 'ultimaInspecaoEm'])
+          .hasOnly(['status', 'ultimaInspecaoId', 'ultimaInspecaoEm', 'motivoBloqueio'])
+        && request.resource.data.motivoBloqueio is string
+        && request.resource.data.motivoBloqueio.size() <= 6630
+        && (request.resource.data.status == 'bloqueada'
+          ? request.resource.data.motivoBloqueio.size() > 0
+          : request.resource.data.motivoBloqueio == '')
         && recordsInspection(id, request.resource.data);
-      allow update: if hasProfile('supervisor') && resource.data.status == 'bloqueada'
+
+      allow update: if hasProfile('supervisor')
+        && resource.data.status == 'bloqueada'
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'ultimaLiberacaoId'])
+          .hasOnly(['status', 'ultimaLiberacaoId', 'motivoBloqueio'])
+        && request.resource.data.motivoBloqueio == ''
         && recordsRelease(id, request.resource.data);
     }
 

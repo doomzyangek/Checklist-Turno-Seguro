@@ -7,6 +7,42 @@ Projeto 2 · Checklist Pré-Turno
 
 O Turno Seguro é um aplicativo acadêmico de inspeção antes do início da operação. A proposta é registrar o checklist por máquina e informar ao supervisor quando uma não conformidade crítica exige o bloqueio no sistema.
 
+## O problema
+
+Antes de ligar uma prensa ou um torno, o operador deveria conferir proteções, botão de emergência e vazamentos. No papel, a folha fica pendurada na máquina, é preenchida com o mesmo X todo dia e ninguém olha. O Turno Seguro transforma uma resposta "não conforme" numa consequência real: se um item crítico falha, a máquina fica bloqueada no sistema até o supervisor liberar com uma justificativa.
+
+## Perfis
+
+| Perfil | O que faz no app |
+|---|---|
+| Operador | Escolhe a máquina, responde ao checklist e envia a inspeção |
+| Supervisor | Cadastra os modelos de checklist, acompanha o painel do dia, consulta o histórico e desbloqueia máquinas com justificativa |
+
+O perfil fica no documento `usuarios/{uid}`, no campo `perfil`, e é definido pela equipe no console do Firebase. O usuário não escolhe o próprio perfil no app.
+
+## Contas de teste
+
+| Perfil | E-mail |
+|---|---|
+| Supervisor | `ciclanosupervisor@exemplo.com` |
+| Operador | `fulano.operador@exemplo.com` |
+
+As senhas de demonstração são passadas ao professor e ao grupo por um canal privado e não ficam no repositório.
+
+## Telas
+
+Prints feitos no APK de debug 0.1.0, num Android 13 (Pixel 7). Cada história guarda as suas evidências em [`DOCS/evidencias`](DOCS/evidencias).
+
+| Tela | Print |
+|---|---|
+| Login e cadastro | <img src="DOCS/evidencias/c1-c2/a1-email-invalido.png" width="200" alt="Criar conta com e-mail inválido"> |
+| Cadastro de modelo (supervisor) | <img src="DOCS/evidencias/c1-c2/b3-modelo-preenchido.png" width="200" alt="Cadastro do modelo torno"> |
+| Checklist da máquina (operador) | <img src="DOCS/evidencias/c1-c2/c2-formulario.png" width="200" alt="Checklist da Torno 01"> |
+| Observação obrigatória | <img src="DOCS/evidencias/c1-c2/c5-rotacao-formulario.png" width="320" alt="Item não conforme com observação"> |
+| Painel do dia (supervisor) | _(adicionar com os testes da C5)_ |
+| Histórico da máquina | _(adicionar com os testes da C6)_ |
+| Desbloqueio com justificativa | _(adicionar com os testes da C4)_ |
+
 ## Desenvolvimento local
 
 1. Configure um JDK 17 e o Android SDK com a plataforma Android 36. É possível usar o Android Studio ou as ferramentas de linha de comando do Android SDK.

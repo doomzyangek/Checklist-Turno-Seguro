@@ -828,8 +828,8 @@ final class ChecklistWorkspace {
             String status = dailyStatus(machine);
             String motivo = machine.getString("motivoBloqueio");
 
-            String buttonText = supervisor ? label + " · " + status
-                    : blocked ? label + " · Bloqueada" : label;
+            // Operador e supervisor veem os 3 status do dia: Liberada, Bloqueada ou Sem inspeção
+            String buttonText = label + " · " + status;
 
             if (blocked) {
                 buttonText += "\nMotivo do bloqueio: "
@@ -839,7 +839,7 @@ final class ChecklistWorkspace {
 
             holder.button.setText(buttonText);
             int background = blocked ? R.color.blocked_red
-                    : supervisor && "Liberada".equals(status) ? R.color.released_green
+                    : "Liberada".equals(status) ? R.color.released_green
                     : R.color.surface;
             int foreground = background == R.color.surface ? R.color.graphite : R.color.surface;
             holder.button.setBackgroundTintList(ColorStateList.valueOf(activity.getColor(background)));

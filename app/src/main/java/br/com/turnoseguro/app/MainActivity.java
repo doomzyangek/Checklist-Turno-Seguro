@@ -30,6 +30,7 @@ public final class MainActivity extends Activity {
     private boolean submitting;
     private View authForm;
     private View account;
+    private View adminDashboard;
     private EditText email;
     private EditText password;
     private TextView formTitle;
@@ -50,6 +51,7 @@ public final class MainActivity extends Activity {
         auth = FirebaseAuth.getInstance();
         authForm = findViewById(R.id.auth_form);
         account = findViewById(R.id.account);
+        adminDashboard = findViewById(R.id.admin_dashboard);
         email = findViewById(R.id.email);
         password = findViewById(R.id.password);
         formTitle = findViewById(R.id.form_title);
@@ -87,6 +89,7 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         auth.removeAuthStateListener(authListener);
         stopProfileListener();
+        adminDashboard.setVisibility(View.GONE);
         workspace.pause();
         super.onStop();
     }
@@ -168,6 +171,7 @@ public final class MainActivity extends Activity {
 
     private void showSession(FirebaseAuth firebaseAuth) {
         stopProfileListener();
+        adminDashboard.setVisibility(View.GONE);
         FirebaseUser user = firebaseAuth.getCurrentUser();
         authForm.setVisibility(user == null ? View.VISIBLE : View.GONE);
         account.setVisibility(user == null ? View.GONE : View.VISIBLE);
@@ -192,13 +196,22 @@ public final class MainActivity extends Activity {
                         return;
                     }
                     accountTitle.setText(R.string.account_title);
-                    if (error != null || document == null || document.getMetadata().isFromCache()) {
+                    if (error != null || document == null || document.getMetadata().isFromCache()
+                            || document.getMetadata().hasPendingWrites()) {
+                        adminDashboard.setVisibility(View.GONE);
                         workspace.pause();
                         accountMessage.setText(R.string.profile_unavailable);
                         return;
                     }
+
                     Object profile = document.get("perfil");
-                    if ("operador".equals(profile)) {
+                    boolean administrator = "administrador".equals(profile);
+                    adminDashboard.setVisibility(administrator ? View.VISIBLE : View.GONE);
+                    if (administrator) {
+                        workspace.clear();
+                        accountTitle.setText(R.string.administrator);
+                        accountMessage.setText(user.getEmail());
+                    } else if ("operador".equals(profile)) {
                         workspace.show(user.getUid(), "operador");
                         accountTitle.setText(R.string.operator);
                         accountMessage.setText(user.getEmail());

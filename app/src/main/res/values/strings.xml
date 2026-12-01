@@ -36,4 +36,12 @@
     <string name="machine_card_accessibility">%1$s. %2$s.</string>
     <string name="machine_card_accessibility_with_type">%1$s. %2$s. %3$s.</string>
     <string name="machine_card_accessibility_reason">%1$s %2$s</string>
+    <string name="checklist_back">Voltar para máquinas</string>
+    <string name="checklist_item">%1$d. %2$s</string>
+    <string name="checklist_critical">Item crítico</string>
+    <string name="checklist_conforming">Conforme</string>
+    <string name="checklist_nonconforming">Não conforme</string>
+    <string name="checklist_observation">Observação obrigatória</string>
+    <string name="checklist_observation_hint">Descreva o que você encontrou</string>
+    <string name="checklist_send">Enviar inspeção</string>
 </resources>

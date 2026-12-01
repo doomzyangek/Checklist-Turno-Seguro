@@ -13,4 +13,6 @@
     <color name="released_green">#204836</color>
     <color name="released_text">#A7EDBC</color>
     <color name="status_neutral">#1A2734</color>
+    <color name="critical_amber">#4E3B28</color>
+    <color name="critical_text">#FDE193</color>
 </resources>

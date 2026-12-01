@@ -1,6 +1,9 @@
 package br.com.turnoseguro.app;
 
 import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -341,7 +344,7 @@ final class ChecklistWorkspace {
         TextView title = heading(activity.getString(supervisor
                 ? R.string.machine_status_today : R.string.machine_picker_title));
         title.setTextSize(24);
-        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setTypeface(title.getTypeface(), Typeface.BOLD);
         if (supervisor) {
             TextView subtitle = message();
             subtitle.setText(R.string.machine_today);
@@ -398,7 +401,10 @@ final class ChecklistWorkspace {
         machineId = id;
         draft = restored;
         operationId = restored == null ? null : restored.getString("operationId");
-        button(panel, "Voltar para máquinas").setOnClickListener(view -> showMachines());
+        Button back = new Button(activity, null, 0, R.style.Widget_TurnoSeguro_TextButton);
+        back.setText(R.string.checklist_back);
+        panel.addView(back, new LinearLayout.LayoutParams(-2, -2));
+        back.setOnClickListener(view -> showMachines());
         TextView message = message();
         message.setText("Carregando checklist…");
         int requestPage = page;
@@ -439,9 +445,11 @@ final class ChecklistWorkspace {
                     message.setText("Esta máquina ainda não tem um modelo de checklist.");
                     return;
                 }
-                message.setText("");
+                message.setVisibility(View.GONE);
                 Object name = machine.get("nome");
-                heading(name instanceof String label ? label : id);
+                TextView title = heading(name instanceof String label ? label : id);
+                title.setTextSize(28);
+                title.setTypeface(title.getTypeface(), Typeface.BOLD);
                 checklistType = type;
                 Bundle matchingDraft = restored != null && type.equals(restored.getString("checklistType"))
                         ? restored : null;
@@ -455,35 +463,46 @@ final class ChecklistWorkspace {
                     addAnswer(text, critical, i, matchingDraft);
                 }
                 TextView validation = message();
-                Button send = button(panel, "Enviar inspeção");
+                validation.setVisibility(View.GONE);
+                Button send = button(panel, activity.getString(R.string.checklist_send));
+                LinearLayout.LayoutParams sendLayout = new LinearLayout.LayoutParams(-1, -2);
+                sendLayout.topMargin = dp(16);
+                send.setLayoutParams(sendLayout);
                 send.setOnClickListener(view -> sendInspection(send, validation, items));
             });
         });
     }
 
     private void showLoadError(TextView message, String id, Bundle restored, String text) {
+        message.setVisibility(View.VISIBLE);
+        message.setTextColor(activity.getColor(R.color.error_text));
         message.setText(text);
         button(panel, "Tentar novamente").setOnClickListener(view -> loadChecklist(id, restored));
     }
 
     private void addAnswer(String text, boolean critical, int index, Bundle restored) {
-        heading((index + 1) + ". " + text + (critical ? " · Crítico" : ""));
-        RadioGroup options = new RadioGroup(activity);
-        for (String label : new String[]{"Conforme", "Não conforme"}) {
-            RadioButton option = new RadioButton(activity);
-            option.setId(View.generateViewId());
-            option.setText(label);
-            options.addView(option);
-        }
-        panel.addView(options);
-        EditText note = field(panel, "Observação obrigatória", 500, false);
-        note.setVisibility(View.GONE);
+        View card = LayoutInflater.from(activity).inflate(R.layout.item_checklist_question, panel, false);
+        TextView title = card.findViewById(R.id.question_title);
+        title.setText(activity.getString(R.string.checklist_item, index + 1, text));
+        card.findViewById(R.id.question_critical).setVisibility(critical ? View.VISIBLE : View.GONE);
+        RadioGroup options = card.findViewById(R.id.question_options);
+        addAnswerOption(options, R.string.checklist_conforming, R.color.released_green, R.color.released_text);
+        addAnswerOption(options, R.string.checklist_nonconforming, R.color.blocked_red, R.color.error_text);
+
+        View observationGroup = card.findViewById(R.id.question_observation_group);
+        EditText note = card.findViewById(R.id.question_observation);
+        note.setId(View.generateViewId());
+        card.findViewById(R.id.question_observation_label).setLabelFor(note.getId());
         options.setOnCheckedChangeListener((group, selected) -> {
             boolean nonconforming = selected == group.getChildAt(1).getId();
-            note.setVisibility(nonconforming ? View.VISIBLE : View.GONE);
+            observationGroup.setVisibility(nonconforming ? View.VISIBLE : View.GONE);
+            if (!nonconforming) {
+                note.clearFocus();
+            }
             note.setError(null);
         });
         answerRows.add(new AnswerRow(options, note, critical));
+        panel.addView(card);
         int[] choices = restored == null ? null : restored.getIntArray("choices");
         ArrayList<String> notes = restored == null ? null : restored.getStringArrayList("notes");
         if (choices != null && index < choices.length && choices[index] >= 0) {
@@ -494,6 +513,57 @@ final class ChecklistWorkspace {
         }
     }
 
+    private void addAnswerOption(RadioGroup group, int label, int selectedFill, int selectedText) {
+        RadioButton option = new RadioButton(activity);
+        option.setId(View.generateViewId());
+        option.setSaveEnabled(false);
+        option.setText(label);
+        option.setTextSize(16);
+        option.setMinHeight(dp(48));
+        option.setPaddingRelative(dp(12), dp(8), dp(12), dp(8));
+
+        int[] checked = {android.R.attr.state_checked};
+        int[][] states = {checked, new int[]{}};
+        int highlight = activity.getColor(selectedText);
+        option.setTextColor(new ColorStateList(states,
+                new int[]{highlight, activity.getColor(R.color.text_primary)}));
+        option.setButtonTintList(new ColorStateList(states,
+                new int[]{highlight, activity.getColor(R.color.text_secondary)}));
+
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_checked, android.R.attr.state_focused},
+                answerBackground(selectedFill, R.color.action_primary));
+        background.addState(checked, answerBackground(selectedFill, selectedText));
+        background.addState(new int[]{android.R.attr.state_focused},
+                answerBackground(R.color.status_neutral, R.color.action_primary));
+        background.addState(new int[]{}, answerBackground(R.color.status_neutral, R.color.divider));
+        option.setBackground(background);
+
+        RadioGroup.LayoutParams layout = new RadioGroup.LayoutParams(-1, -2);
+        if (group.getChildCount() > 0) {
+            layout.topMargin = dp(8);
+        }
+        group.addView(option, layout);
+    }
+
+    private GradientDrawable answerBackground(int fill, int border) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(10));
+        shape.setColor(activity.getColor(fill));
+        shape.setStroke(dp(1), activity.getColor(border));
+        return shape;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * panel.getResources().getDisplayMetrics().density);
+    }
+
+    private void showChecklistFeedback(TextView feedback, String text, boolean error) {
+        feedback.setVisibility(View.VISIBLE);
+        feedback.setTextColor(activity.getColor(error ? R.color.error_text : R.color.text_secondary));
+        feedback.setText(text);
+    }
+
     private void sendInspection(Button send, TextView validation, List<?> items) {
         List<Map<String, Object>> answers = new ArrayList<>();
         boolean criticalFailure = false;
@@ -501,7 +571,7 @@ final class ChecklistWorkspace {
             AnswerRow row = answerRows.get(i);
             int selected = row.options().getCheckedRadioButtonId();
             if (selected == -1) {
-                validation.setText("Responda ao item " + (i + 1) + ".");
+                showChecklistFeedback(validation, "Responda ao item " + (i + 1) + ".", true);
                 row.options().getChildAt(0).requestFocus();
                 return;
             }
@@ -510,7 +580,7 @@ final class ChecklistWorkspace {
             if (!conforming && note.isEmpty()) {
                 row.observation().setError("Explique a não conformidade.");
                 row.observation().requestFocus();
-                validation.setText("Informe uma observação no item " + (i + 1) + ".");
+                showChecklistFeedback(validation, "Informe uma observação no item " + (i + 1) + ".", true);
                 return;
             }
             criticalFailure |= !conforming && row.critical();
@@ -521,7 +591,7 @@ final class ChecklistWorkspace {
         }
         var user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null || !uid.equals(user.getUid()) || user.getEmail() == null) {
-            validation.setText("Entre novamente para enviar a inspeção.");
+            showChecklistFeedback(validation, "Entre novamente para enviar a inspeção.", true);
             return;
         }
         if (operationId == null) {
@@ -529,7 +599,7 @@ final class ChecklistWorkspace {
         }
         int requestPage = page;
         send.setEnabled(false);
-        validation.setText("Enviando inspeção…");
+        showChecklistFeedback(validation, "Enviando inspeção…", false);
         inspections.send(machineId, checklistType, uid, user.getEmail(), operationId, items, answers,
                 criticalFailure).addOnCompleteListener(task -> {
                     if (requestPage != page || activity.isDestroyed()) {
@@ -537,14 +607,17 @@ final class ChecklistWorkspace {
                     }
                     if (!task.isSuccessful()) {
                         send.setEnabled(true);
-                        validation.setText("Não foi possível confirmar o envio. Confira a conexão e tente novamente.");
+                        showChecklistFeedback(validation,
+                                "Não foi possível confirmar o envio. Confira a conexão e tente novamente.", true);
                         return;
                     }
                     switch (task.getResult()) {
                         case BLOCKED -> showMachines("Inspeção registrada. Máquina bloqueada.");
                         case RELEASED -> showMachines("Inspeção registrada. Máquina liberada.");
-                        case ALREADY_BLOCKED -> validation.setText("A máquina já está bloqueada. Aguarde a liberação.");
-                        case MODEL_CHANGED -> validation.setText("O modelo mudou. Volte e abra o checklist novamente.");
+                        case ALREADY_BLOCKED -> showChecklistFeedback(validation,
+                                "A máquina já está bloqueada. Aguarde a liberação.", true);
+                        case MODEL_CHANGED -> showChecklistFeedback(validation,
+                                "O modelo mudou. Volte e abra o checklist novamente.", true);
                         default -> throw new IllegalStateException("Resultado inesperado");
                     }
                 });

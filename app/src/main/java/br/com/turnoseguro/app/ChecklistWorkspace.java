@@ -684,7 +684,7 @@ final class ChecklistWorkspace {
 
     private TextView message() {
         TextView view = new TextView(activity);
-        view.setTextColor(activity.getColor(R.color.graphite));
+        view.setTextColor(activity.getColor(R.color.text_primary));
         view.setTextSize(16);
         view.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         panel.addView(view);
@@ -692,11 +692,8 @@ final class ChecklistWorkspace {
     }
 
     private Button button(ViewGroup parent, String text) {
-        Button button = new Button(activity);
+        Button button = new Button(activity, null, 0, R.style.Widget_TurnoSeguro_PrimaryButton);
         button.setText(text);
-        button.setAllCaps(false);
-        button.setBackgroundTintList(ColorStateList.valueOf(activity.getColor(R.color.industrial_blue)));
-        button.setTextColor(activity.getColor(R.color.surface));
         parent.addView(button, new ViewGroup.LayoutParams(-1, -2));
         return button;
     }
@@ -735,7 +732,7 @@ final class ChecklistWorkspace {
         @Override
         public HistoryHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             TextView row = new TextView(parent.getContext());
-            row.setTextColor(activity.getColor(R.color.graphite));
+            row.setTextColor(activity.getColor(R.color.text_primary));
             row.setTextSize(16);
             row.setMinHeight((int) (72 * row.getResources().getDisplayMetrics().density));
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -828,8 +825,8 @@ final class ChecklistWorkspace {
             String status = dailyStatus(machine);
             String motivo = machine.getString("motivoBloqueio");
 
-            String buttonText = supervisor ? label + " · " + status
-                    : blocked ? label + " · Bloqueada" : label;
+            // Operador e supervisor veem os 3 status do dia: Liberada, Bloqueada ou Sem inspeção
+            String buttonText = label + " · " + status;
 
             if (blocked) {
                 buttonText += "\nMotivo do bloqueio: "
@@ -839,11 +836,10 @@ final class ChecklistWorkspace {
 
             holder.button.setText(buttonText);
             int background = blocked ? R.color.blocked_red
-                    : supervisor && "Liberada".equals(status) ? R.color.released_green
+                    : "Liberada".equals(status) ? R.color.released_green
                     : R.color.surface;
-            int foreground = background == R.color.surface ? R.color.graphite : R.color.surface;
             holder.button.setBackgroundTintList(ColorStateList.valueOf(activity.getColor(background)));
-            holder.button.setTextColor(activity.getColor(foreground));
+            holder.button.setTextColor(activity.getColor(R.color.text_primary));
             holder.button.setOnClickListener(view -> {
                 if (supervisor) {
                     showHistory(machine.getId(), HISTORY_PAGE_SIZE);

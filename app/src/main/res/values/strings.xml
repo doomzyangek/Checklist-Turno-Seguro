@@ -4,6 +4,8 @@
     <string name="app_subtitle">Inspeção pré-operacional</string>
     <string name="email">E-mail</string>
     <string name="password">Senha</string>
+    <string name="email_hint">Digite seu e-mail</string>
+    <string name="password_hint">Digite sua senha</string>
     <string name="sign_in">Entrar</string>
     <string name="create_account">Criar conta</string>
     <string name="back_to_sign_in">Voltar para entrar</string>

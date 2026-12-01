@@ -17,8 +17,9 @@ Antes de ligar uma prensa ou um torno, o operador deveria conferir proteções, 
 |---|---|
 | Operador | Escolhe a máquina, responde ao checklist e envia a inspeção |
 | Supervisor | Cadastra os modelos de checklist, acompanha o painel do dia, consulta o histórico e desbloqueia máquinas com justificativa |
+| Administrador | Cadastra tipos e máquinas, arquiva máquinas e questionários, aprova solicitações e gerencia o acesso ao app |
 
-O perfil fica no documento `usuarios/{uid}`, no campo `perfil`, e é definido pela equipe no console do Firebase. O usuário não escolhe o próprio perfil no app.
+O campo `perfil` no documento `usuarios/{uid}` define o acesso. A equipe provisiona o primeiro Administrador pelo console do Firebase. Pelo app, o Administrador pode aprovar novos Operadores e Supervisores após a confirmação de e-mail.
 
 ## Contas de teste
 
@@ -56,26 +57,27 @@ Para instalar o APK, copie o arquivo para um celular Android 8.0 ou superior e a
 ## Configurar o Firebase
 
 1. No console do projeto associado ao arquivo de configuração, ative **Authentication → Método de login → E-mail/senha**.
-2. Crie um banco **Cloud Firestore**. Para o projeto dedicado ao Turno Seguro, publique a versão atual de `firestore.rules` pela aba **Regras** do console. Se o grupo já usa Firebase CLI, a alternativa é `firebase deploy --only firestore:rules --project ID_DO_PROJETO`. Cada conta pode consultar apenas o próprio documento de perfil. Operadores e supervisores podem consultar máquinas e modelos. Só supervisores podem criar modelos pelo app. A equipe gerencia perfis e máquinas pelo console.
+2. Crie um banco **Cloud Firestore**. Na aba **Regras** do projeto associado ao APK, publique o conteúdo completo de `firestore.rules` da mesma versão. Para o grupo que já usa Firebase CLI, a alternativa é `firebase deploy --only firestore:rules --project ID_DO_PROJETO`. A gestão de máquinas e a aprovação de contas da versão 0.2.0 dependem dessas regras.
 3. Cadastre duas contas de teste, pelo aplicativo ou pelo console do Authentication. Copie o UID de cada uma e crie no Firestore um documento `usuarios/{uid}`. Adicione o campo de texto `perfil`, com valor `operador` numa conta e `supervisor` na outra. Use senhas exclusivas de demonstração e compartilhe as credenciais de teste com o grupo por um canal privado.
+4. Para testar o painel administrativo, crie uma conta dedicada em **Authentication → Usuários**. Em **Firestore → Dados → usuarios**, use o UID dessa conta como ID do documento e defina `perfil` como a string `administrador`. Entre no APK 0.2.0 com o e-mail e a senha dessa conta. Esse primeiro Administrador é ativado pelo documento de perfil.
 
 ## Roteiro de teste do acesso
 
 1. Rode o app num emulador ou em um aparelho com Android 8.0 (API 26) ou superior e conexão à internet. Para o aparelho físico, use a opção **Run** do Android Studio com depuração USB ou instale o APK de debug.
 2. Em **Criar conta**, tente enviar com e-mail inválido e senha curta. Confira as mensagens em português. Digite os dados e gire a tela para conferir se a edição foi preservada.
-3. Crie uma conta sem documento de perfil e confirme que ela fica com acesso pendente. Crie o documento pelo console e confirme que o perfil aparece na tela sem novo login.
+3. Crie uma conta sem documento de perfil usando um e-mail acessível. Abra o link de confirmação recebido e volte ao app. Em **Verificar situação**, confira **Aguardando aprovação**. No painel do Administrador, aprove a solicitação como Operador ou Supervisor e confira a mudança na conta solicitante.
 4. Entre com as contas de operador e supervisor, confira os rótulos e feche e reabra o aplicativo para conferir a sessão. Use **Sair** e confirme o retorno ao formulário.
 
 ## Estado atual
 
-O app inclui cadastro, login, perfis, modelos, envio da inspeção, desbloqueio com justificativa, painel diário do supervisor e histórico por máquina. O APK de debug da versão 0.1.0 foi compilado e sua assinatura foi verificada. A validação dos fluxos no celular, com o Firebase e as contas de demonstração, ainda está pendente.
+O app inclui login, gestão de contas, cadastro de máquinas e questionários, envio da inspeção, desbloqueio com justificativa, painel diário do Supervisor e histórico por máquina. A versão 0.2.0 inclui o painel do Administrador e o fluxo de aprovação de contas.
 
 O [checklist de requisitos](DOCS/Checklist_CORE_e_Nucleo_Comum.docx) registra o que falta validar. As [histórias CORE](DOCS/Historias_CORE.md) trazem os critérios de aceite para o teste e para as issues do GitHub Projects.
 
 ## Preparar e testar um checklist
 
-1. No console do Firestore, em **Dados**, crie a coleção `maquinas` com um documento de ID `prensa-01`. Adicione os campos de texto `nome` com valor `Prensa 01` e `tipo` com valor `prensa`.
-2. No app, entre como Supervisor e cadastre o modelo `prensa` com pelo menos um item. Marque, por exemplo, “Botão de emergência funciona” como crítico. O modelo aceita até 10 itens e é criado uma vez por tipo.
+1. Entre como Administrador, abra **Máquinas e questionários**, crie o tipo `prensa` e cadastre **Prensa 01** nesse tipo.
+2. Entre como Supervisor e cadastre o modelo `prensa` com pelo menos um item. Marque, por exemplo, “Botão de emergência funciona” como crítico. Cada tipo tem um questionário ativo de até 10 itens.
 3. Entre como Operador, selecione **Prensa 01** e envie um checklist com todos os itens conformes. Confira se a confirmação indica que a máquina foi liberada.
 4. Faça outra inspeção. Marque um item crítico como **Não conforme** e tente enviar sem observação. Depois escreva a observação, gire a tela para conferir o rascunho, responda aos itens restantes e toque em **Enviar inspeção**. A máquina deve aparecer como bloqueada. O operador precisa aguardar a liberação para fazer outra inspeção.
 5. Entre como Supervisor, selecione **Prensa 01** no painel diário e toque em **Desbloquear máquina**. Confira que a tela exige uma justificativa. Depois confirme o desbloqueio e confira o registro na coleção `liberacoes`. A inspeção original permanece em `inspecoes`.

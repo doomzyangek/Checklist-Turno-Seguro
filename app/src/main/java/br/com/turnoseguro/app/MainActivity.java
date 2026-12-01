@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.util.Patterns;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -18,8 +19,11 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.MetadataChanges;
+
+import java.util.Objects;
 
 public final class MainActivity extends Activity {
     private final FirebaseAuth.AuthStateListener authListener = this::showSession;
@@ -39,6 +43,8 @@ public final class MainActivity extends Activity {
     private Button submit;
     private Button switchMode;
     private ChecklistWorkspace workspace;
+    private AdminWorkspace adminWorkspace;
+    private PendingAccess pendingAccess;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,6 +66,8 @@ public final class MainActivity extends Activity {
         switchMode = findViewById(R.id.switch_mode);
         workspace = new ChecklistWorkspace(this, findViewById(R.id.checklist_workspace),
                 savedInstanceState == null ? null : savedInstanceState.getBundle("checklist"));
+        adminWorkspace = new AdminWorkspace(this, findViewById(R.id.admin_workspace));
+        pendingAccess = new PendingAccess(findViewById(R.id.pending_access));
 
         registering = savedInstanceState != null && savedInstanceState.getBoolean("registering");
         if (getLastNonConfigurationInstance() instanceof String draft) {
@@ -87,6 +95,8 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         auth.removeAuthStateListener(authListener);
         stopProfileListener();
+        adminWorkspace.hide();
+        pendingAccess.hide();
         workspace.pause();
         super.onStop();
     }
@@ -168,7 +178,14 @@ public final class MainActivity extends Activity {
 
     private void showSession(FirebaseAuth firebaseAuth) {
         stopProfileListener();
+        adminWorkspace.hide();
+        pendingAccess.hide();
         FirebaseUser user = firebaseAuth.getCurrentUser();
+        View focused = getCurrentFocus();
+        if (user != null && (focused == email || focused == password)) {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            focused.clearFocus();
+        }
         authForm.setVisibility(user == null ? View.VISIBLE : View.GONE);
         account.setVisibility(user == null ? View.GONE : View.VISIBLE);
         if (user == null) {
@@ -192,20 +209,58 @@ public final class MainActivity extends Activity {
                         return;
                     }
                     accountTitle.setText(R.string.account_title);
-                    if (error != null || document == null || document.getMetadata().isFromCache()) {
+                    if (error != null || document == null || document.getMetadata().isFromCache()
+                            || document.getMetadata().hasPendingWrites()) {
+                        adminWorkspace.hide();
+                        pendingAccess.hide();
                         workspace.pause();
-                        accountMessage.setText(R.string.profile_unavailable);
+                        accountMessage.setText(error != null && error.getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                                ? R.string.profile_permission_denied : R.string.profile_unavailable);
                         return;
                     }
+
+                    if (!document.exists()) {
+                        adminWorkspace.hide();
+                        workspace.clear();
+                        accountMessage.setText(user.getEmail());
+                        pendingAccess.show(user);
+                        return;
+                    }
+
+                    pendingAccess.hide();
+                    if (!Boolean.TRUE.equals(document.getData().getOrDefault("ativo", true))) {
+                        adminWorkspace.hide();
+                        workspace.clear();
+                        accountMessage.setText(R.string.access_disabled);
+                        return;
+                    }
+
                     Object profile = document.get("perfil");
+                    boolean approved = document.get("aprovadoEm") != null;
+                    if (approved && (!user.isEmailVerified() || !Objects.equals(document.get("email"), user.getEmail()))) {
+                        adminWorkspace.hide();
+                        workspace.clear();
+                        accountMessage.setText(R.string.access_confirm_account_email);
+                        return;
+                    }
+                    String accountLabel = approved
+                            ? getString(R.string.access_active, user.getEmail()) : user.getEmail();
+                    if ("administrador".equals(profile)) {
+                        workspace.clear();
+                        adminWorkspace.show(user.getUid());
+                        accountTitle.setText(R.string.administrator);
+                        accountMessage.setText(accountLabel);
+                        return;
+                    }
+                    adminWorkspace.hide();
                     if ("operador".equals(profile)) {
                         workspace.show(user.getUid(), "operador");
                         accountTitle.setText(R.string.operator);
-                        accountMessage.setText(user.getEmail());
+                        accountMessage.setText(accountLabel);
                     } else if ("supervisor".equals(profile)) {
                         workspace.show(user.getUid(), "supervisor");
                         accountTitle.setText(R.string.supervisor);
-                        accountMessage.setText(user.getEmail());
+                        accountMessage.setText(accountLabel);
                     } else {
                         workspace.clear();
                         accountMessage.setText(R.string.profile_pending);

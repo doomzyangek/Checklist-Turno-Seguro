@@ -1,10 +1,53 @@
 rules_version = '2';
 
+// tiposMaquina/{tipo}: código estável do tipo, com nome de exibição.
+// maquinas/{id}: nome e tipo estáveis, arquivada opcional e estado operacional.
+// modelos/{tipo}: itens do questionário ativo, arquivado opcional e data da alteração.
+// As inspeções armazenam sua própria cópia dos itens e das respostas.
+// usuarios/{uid}: perfil, ativo opcional para perfis antigos, e auditoria de aprovação/acesso.
+// solicitacoesAcesso/{uid}: e-mail da conta, estado e datas de solicitação, confirmação e aprovação.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function profilePath(uid) {
+      return /databases/$(database)/documents/usuarios/$(uid);
+    }
+
+    function requestPath(uid) {
+      return /databases/$(database)/documents/solicitacoesAcesso/$(uid);
+    }
+
+    function verifiedEmail(email) {
+      return request.auth.token.get('email_verified', false) && request.auth.token.email == email;
+    }
+
+    function activeProfile(data, profile) {
+      return data.perfil == profile && data.get('ativo', true) == true
+        && (!('aprovadoEm' in data) || verifiedEmail(data.email));
+    }
+
     function hasProfile(profile) {
       return request.auth != null
-        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.perfil == profile;
+        && activeProfile(get(profilePath(request.auth.uid)).data, profile);
+    }
+
+    function assignable(profile) {
+      return profile in ['operador', 'supervisor'];
+    }
+
+    function validAccessRequest(data) {
+      return data.email is string && data.email.size() > 0 && data.email.size() <= 254
+        && data.solicitadoEm is timestamp
+        && data.estado in ['aguardando_email', 'aguardando_aprovacao', 'aprovada']
+        && (data.estado == 'aguardando_email' || data.emailConfirmadoEm is timestamp);
+    }
+
+    function approvedProfileMatches(data, approval) {
+      return data.keys().hasOnly(['perfil', 'ativo', 'email', 'aprovadoPor', 'aprovadoEm'])
+        && assignable(data.perfil) && data.ativo == true
+        && data.aprovadoPor == request.auth.uid && data.aprovadoEm == request.time
+        && approval.estado == 'aprovada' && approval.aprovadoPor == request.auth.uid
+        && approval.aprovadoEm == request.time
+        && data.email == approval.email && data.perfil == approval.perfil;
     }
 
     function validItem(item) {
@@ -25,6 +68,33 @@ service cloud.firestore {
         && (items.size() < 8 || validItem(items[7]))
         && (items.size() < 9 || validItem(items[8]))
         && (items.size() < 10 || validItem(items[9]));
+    }
+
+    function validCode(code) {
+      return code is string && code.matches('[a-z][a-z0-9-]{0,39}');
+    }
+
+    function validName(name) {
+      return nonBlank(name) && name.size() <= 100;
+    }
+
+    function validMachineArchive(data) {
+      return data.get('arquivada', false) is bool;
+    }
+
+    function validNewMachine(data) {
+      return data.keys().hasOnly(['nome', 'tipo']) && validName(data.nome) && validCode(data.tipo);
+    }
+
+    function validModel(data) {
+      return data.keys().hasOnly(['itens', 'arquivado', 'atualizadoEm'])
+        && validItems(data.itens) && data.get('arquivado', false) is bool
+        && data.get('atualizadoEm', request.time) is timestamp;
+    }
+
+    function knownType(tipo) {
+      return exists(/databases/$(database)/documents/tiposMaquina/$(tipo))
+        || exists(/databases/$(database)/documents/modelos/$(tipo));
     }
 
     function machinePath(id) {
@@ -110,11 +180,13 @@ service cloud.firestore {
     function validInspection(data, id) {
       let previous = get(machinePath(data.maquinaId)).data;
       let updated = getAfter(machinePath(data.maquinaId)).data;
-      let items = get(/databases/$(database)/documents/modelos/$(data.tipo)).data.itens;
+      let model = get(/databases/$(database)/documents/modelos/$(data.tipo)).data;
+      let items = model.itens;
       return data.keys().hasOnly(['maquinaId', 'tipo', 'operadorUid', 'operadorEmail',
                                   'itens', 'respostas', 'resultado', 'data'])
         && data.operadorUid == request.auth.uid && data.operadorEmail == request.auth.token.email
         && data.data == request.time && previous.tipo == data.tipo
+        && !previous.get('arquivada', false) && !model.get('arquivado', false)
         && previous.get('status', '') != 'bloqueada'
         && previous.get('ultimaInspecaoId', '') != id
         && updated.ultimaInspecaoId == id && updated.ultimaInspecaoEm == request.time
@@ -130,6 +202,7 @@ service cloud.firestore {
       return data.keys().hasOnly(['maquinaId', 'inspecaoId', 'supervisorUid', 'justificativa', 'data'])
         && data.supervisorUid == request.auth.uid && data.data == request.time
         && nonBlank(data.justificativa) && previous.status == 'bloqueada'
+        && !previous.get('arquivada', false)
         && previous.ultimaInspecaoId == data.inspecaoId
         && previous.get('ultimaLiberacaoId', '') != id
         && updated.status == 'liberada' && updated.ultimaLiberacaoId == id;
@@ -152,21 +225,97 @@ service cloud.firestore {
     }
 
     match /usuarios/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
+      allow get: if request.auth != null && request.auth.uid == uid
+        || (hasProfile('administrador') && assignable(resource.data.perfil));
+      allow list: if hasProfile('administrador') && assignable(resource.data.perfil);
+
+      allow create: if hasProfile('administrador') && uid != request.auth.uid
+        && get(requestPath(uid)).data.estado == 'aguardando_aprovacao'
+        && approvedProfileMatches(request.resource.data, getAfter(requestPath(uid)).data);
+
+      allow update: if hasProfile('administrador') && uid != request.auth.uid
+        && assignable(resource.data.perfil) && request.resource.data.perfil == resource.data.perfil
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['ativo', 'situacaoAlteradaPor', 'situacaoAlteradaEm'])
+        && request.resource.data.ativo is bool
+        && request.resource.data.ativo != resource.data.get('ativo', true)
+        && request.resource.data.situacaoAlteradaPor == request.auth.uid
+        && request.resource.data.situacaoAlteradaEm == request.time;
+    }
+
+    match /solicitacoesAcesso/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid
+        || hasProfile('administrador');
+      allow list: if hasProfile('administrador');
+
+      allow create: if request.auth != null && request.auth.uid == uid && !exists(profilePath(uid))
+        && request.resource.data.keys().hasOnly(['email', 'estado', 'solicitadoEm', 'emailConfirmadoEm'])
+        && validAccessRequest(request.resource.data)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.solicitadoEm == request.time
+        && (
+          (request.resource.data.estado == 'aguardando_email'
+            && !('emailConfirmadoEm' in request.resource.data))
+          || (request.resource.data.estado == 'aguardando_aprovacao'
+            && verifiedEmail(request.resource.data.email)
+            && request.resource.data.emailConfirmadoEm == request.time)
+        );
+
+      allow update: if request.auth != null && request.auth.uid == uid
+        && resource.data.estado == 'aguardando_email'
+        && validAccessRequest(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['estado', 'emailConfirmadoEm'])
+        && request.resource.data.estado == 'aguardando_aprovacao'
+        && verifiedEmail(resource.data.email) && request.resource.data.emailConfirmadoEm == request.time;
+
+      allow update: if hasProfile('administrador') && request.auth.uid != uid && !exists(profilePath(uid))
+        && resource.data.estado == 'aguardando_aprovacao'
+        && validAccessRequest(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['estado', 'perfil', 'aprovadoPor', 'aprovadoEm'])
+        && approvedProfileMatches(getAfter(profilePath(uid)).data, request.resource.data);
+    }
+
+    match /tiposMaquina/{tipo} {
+      allow read: if hasProfile('administrador') || hasProfile('supervisor');
+      allow create: if hasProfile('administrador') && validCode(tipo)
+        && request.resource.data.keys().hasOnly(['nome'])
+        && validName(request.resource.data.nome);
     }
 
     match /modelos/{tipo} {
-      allow get: if hasProfile('supervisor') || hasProfile('operador');
-      allow create: if hasProfile('supervisor')
-        && tipo.matches('[a-z][a-z0-9-]{0,39}')
-        && request.resource.data.keys().hasOnly(['itens'])
-        && validItems(request.resource.data.itens);
+      allow read: if hasProfile('supervisor') || hasProfile('operador')
+        || hasProfile('administrador');
+
+      allow create: if hasProfile('supervisor') && validCode(tipo)
+        && validModel(request.resource.data)
+        && request.resource.data.keys().hasOnly(['itens']);
+
+      allow update: if hasProfile('administrador') && validModel(request.resource.data)
+        && !resource.data.get('arquivado', false) && request.resource.data.arquivado == true
+        && request.resource.data.atualizadoEm == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['arquivado', 'atualizadoEm']);
+
+      allow update: if hasProfile('supervisor') && validModel(request.resource.data)
+        && resource.data.get('arquivado', false) && request.resource.data.arquivado == false
+        && request.resource.data.atualizadoEm == request.time;
     }
 
     match /maquinas/{id} {
-      allow get, list: if hasProfile('operador') || hasProfile('supervisor');
+      allow read: if hasProfile('operador') || hasProfile('supervisor')
+        || hasProfile('administrador');
+
+      allow create: if hasProfile('administrador') && validNewMachine(request.resource.data)
+        && knownType(request.resource.data.tipo);
+
+      allow update: if hasProfile('administrador') && validMachineArchive(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['arquivada'])
+        && request.resource.data.arquivada != resource.data.get('arquivada', false);
 
       allow update: if hasProfile('operador')
+        && validMachineArchive(request.resource.data) && !resource.data.get('arquivada', false)
         && resource.data.get('status', '') != 'bloqueada'
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'ultimaInspecaoId', 'ultimaInspecaoEm', 'motivoBloqueio'])
@@ -178,6 +327,7 @@ service cloud.firestore {
         && recordsInspection(id, request.resource.data);
 
       allow update: if hasProfile('supervisor')
+        && validMachineArchive(request.resource.data) && !resource.data.get('arquivada', false)
         && resource.data.status == 'bloqueada'
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'ultimaLiberacaoId', 'motivoBloqueio'])

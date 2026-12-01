@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/admin_dashboard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/turno_machine_card"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <Button
+        android:id="@+id/admin_machines"
+        style="@style/Widget.TurnoSeguro.OutlineButton"
+        android:layout_marginTop="0dp"
+        android:text="@string/admin_machines" />
+
+    <Button
+        android:id="@+id/admin_access_requests"
+        style="@style/Widget.TurnoSeguro.OutlineButton"
+        android:text="@string/admin_access_requests" />
+
+</LinearLayout>

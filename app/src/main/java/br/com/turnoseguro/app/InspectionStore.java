@@ -14,7 +14,7 @@ final class InspectionStore {
 
     enum Result {
         BLOCKED, RELEASED, ALREADY_BLOCKED,
-        MODEL_CHANGED, RELEASE_CHANGED
+        MODEL_CHANGED, MACHINE_ARCHIVED, RELEASE_CHANGED
     }
 
     private final FirebaseFirestore db;
@@ -69,12 +69,16 @@ final class InspectionStore {
 
             var current = transaction.get(machine);
 
+            if (Boolean.TRUE.equals(current.get("arquivada"))) {
+                return Result.MACHINE_ARCHIVED;
+            }
             if (BLOCKED.equals(current.get("status"))) {
                 return Result.ALREADY_BLOCKED;
             }
 
-            if (!type.equals(current.get("tipo"))
-                    || !shownItems.equals(transaction.get(model).get("itens"))) {
+            var currentModel = transaction.get(model);
+            if (!type.equals(current.get("tipo")) || Boolean.TRUE.equals(currentModel.get("arquivado"))
+                    || !shownItems.equals(currentModel.get("itens"))) {
                 return Result.MODEL_CHANGED;
             }
 
@@ -118,7 +122,7 @@ final class InspectionStore {
 
             var current = transaction.get(machine);
 
-            if (!BLOCKED.equals(current.get("status"))
+            if (Boolean.TRUE.equals(current.get("arquivada")) || !BLOCKED.equals(current.get("status"))
                     || !blockedInspectionId.equals(current.get("ultimaInspecaoId"))) {
                 return Result.RELEASE_CHANGED;
             }

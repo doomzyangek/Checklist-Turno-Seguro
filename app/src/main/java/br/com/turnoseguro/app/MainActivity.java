@@ -30,7 +30,6 @@ public final class MainActivity extends Activity {
     private boolean submitting;
     private View authForm;
     private View account;
-    private View adminDashboard;
     private EditText email;
     private EditText password;
     private TextView formTitle;
@@ -40,6 +39,7 @@ public final class MainActivity extends Activity {
     private Button submit;
     private Button switchMode;
     private ChecklistWorkspace workspace;
+    private AdminWorkspace adminWorkspace;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,7 +51,6 @@ public final class MainActivity extends Activity {
         auth = FirebaseAuth.getInstance();
         authForm = findViewById(R.id.auth_form);
         account = findViewById(R.id.account);
-        adminDashboard = findViewById(R.id.admin_dashboard);
         email = findViewById(R.id.email);
         password = findViewById(R.id.password);
         formTitle = findViewById(R.id.form_title);
@@ -62,6 +61,7 @@ public final class MainActivity extends Activity {
         switchMode = findViewById(R.id.switch_mode);
         workspace = new ChecklistWorkspace(this, findViewById(R.id.checklist_workspace),
                 savedInstanceState == null ? null : savedInstanceState.getBundle("checklist"));
+        adminWorkspace = new AdminWorkspace(this, findViewById(R.id.admin_workspace));
 
         registering = savedInstanceState != null && savedInstanceState.getBoolean("registering");
         if (getLastNonConfigurationInstance() instanceof String draft) {
@@ -89,7 +89,7 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         auth.removeAuthStateListener(authListener);
         stopProfileListener();
-        adminDashboard.setVisibility(View.GONE);
+        adminWorkspace.hide();
         workspace.pause();
         super.onStop();
     }
@@ -171,7 +171,7 @@ public final class MainActivity extends Activity {
 
     private void showSession(FirebaseAuth firebaseAuth) {
         stopProfileListener();
-        adminDashboard.setVisibility(View.GONE);
+        adminWorkspace.hide();
         FirebaseUser user = firebaseAuth.getCurrentUser();
         authForm.setVisibility(user == null ? View.VISIBLE : View.GONE);
         account.setVisibility(user == null ? View.GONE : View.VISIBLE);
@@ -198,20 +198,22 @@ public final class MainActivity extends Activity {
                     accountTitle.setText(R.string.account_title);
                     if (error != null || document == null || document.getMetadata().isFromCache()
                             || document.getMetadata().hasPendingWrites()) {
-                        adminDashboard.setVisibility(View.GONE);
+                        adminWorkspace.hide();
                         workspace.pause();
                         accountMessage.setText(R.string.profile_unavailable);
                         return;
                     }
 
                     Object profile = document.get("perfil");
-                    boolean administrator = "administrador".equals(profile);
-                    adminDashboard.setVisibility(administrator ? View.VISIBLE : View.GONE);
-                    if (administrator) {
+                    if ("administrador".equals(profile)) {
                         workspace.clear();
+                        adminWorkspace.show();
                         accountTitle.setText(R.string.administrator);
                         accountMessage.setText(user.getEmail());
-                    } else if ("operador".equals(profile)) {
+                        return;
+                    }
+                    adminWorkspace.hide();
+                    if ("operador".equals(profile)) {
                         workspace.show(user.getUid(), "operador");
                         accountTitle.setText(R.string.operator);
                         accountMessage.setText(user.getEmail());

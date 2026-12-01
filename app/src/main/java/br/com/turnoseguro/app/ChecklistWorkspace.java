@@ -28,6 +28,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.MetadataChanges;
@@ -42,9 +43,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 final class ChecklistWorkspace {
     private static final int MAX_ITEMS = 10;
@@ -60,6 +63,8 @@ final class ChecklistWorkspace {
     private enum MachineStatus {
         RELEASED(R.string.machine_status_released, R.color.released_green, R.color.released_text),
         BLOCKED(R.string.machine_status_blocked, R.color.blocked_red, R.color.error_text),
+        ARCHIVED(R.string.machine_status_archived, R.color.status_neutral, R.color.text_primary),
+        QUESTIONNAIRE_PENDING(R.string.machine_questionnaire_pending, R.color.status_neutral, R.color.text_primary),
         PENDING(R.string.machine_status_pending, R.color.status_neutral, R.color.text_primary);
 
         private final int label;
@@ -99,6 +104,7 @@ final class ChecklistWorkspace {
     private String role;
     private String machineId;
     private String checklistType;
+    private String checklistVersion;
     private boolean machineList;
     private boolean historyScreen;
     private int historyLimit = HISTORY_PAGE_SIZE;
@@ -107,6 +113,7 @@ final class ChecklistWorkspace {
     private EditText justification;
     private String blockedInspectionId;
     private ListenerRegistration machinesListener;
+    private ListenerRegistration modelsListener;
     private EditText modelType;
     private int page;
 
@@ -185,6 +192,7 @@ final class ChecklistWorkspace {
         }
         if (checklistType != null) {
             state.putString("checklistType", checklistType);
+            state.putString("checklistVersion", checklistVersion);
         }
         if (modelType != null) {
             state.putString("type", modelType.getText().toString());
@@ -269,10 +277,19 @@ final class ChecklistWorkspace {
             setEditorEnabled(add, save, false);
             message.setText("Salvando modelo…");
             db.runTransaction(transaction -> {
-                if (transaction.get(reference).exists()) {
+                var current = transaction.get(reference);
+                if (!current.exists()) {
+                    transaction.set(reference, Collections.singletonMap("itens", entries));
+                    return true;
+                }
+                if (!Boolean.TRUE.equals(current.get("arquivado"))) {
                     return false;
                 }
-                transaction.set(reference, Collections.singletonMap("itens", entries));
+                Map<String, Object> replacement = new HashMap<>();
+                replacement.put("itens", entries);
+                replacement.put("arquivado", false);
+                replacement.put("atualizadoEm", FieldValue.serverTimestamp());
+                transaction.set(reference, replacement);
                 return true;
             }).addOnCompleteListener(task -> {
                 if (requestPage != page || activity.isDestroyed()) {
@@ -387,12 +404,36 @@ final class ChecklistWorkspace {
                         return;
                     }
                     boolean fromCache = snapshot.getMetadata().isFromCache();
+                    List<DocumentSnapshot> rows = new ArrayList<>();
+                    if (!fromCache) {
+                        for (DocumentSnapshot row : snapshot) {
+                            if (supervisor || !Boolean.TRUE.equals(row.get("arquivada"))) {
+                                rows.add(row);
+                            }
+                        }
+                    }
                     message.setText(fromCache
                             ? "Aguardando dados atualizados do Firestore…"
-                            : snapshot.isEmpty() ? "Nenhuma máquina cadastrada." : "");
-                    message.setVisibility(fromCache || snapshot.isEmpty() ? View.VISIBLE : View.GONE);
-                    adapter.submitList(fromCache ? Collections.emptyList() : snapshot.getDocuments());
+                            : rows.isEmpty() ? "Nenhuma máquina disponível." : "");
+                    message.setVisibility(fromCache || rows.isEmpty() ? View.VISIBLE : View.GONE);
+                    adapter.submitList(rows);
                 });
+        if (!supervisor) {
+            modelsListener = db.collection("modelos").addSnapshotListener(MetadataChanges.INCLUDE, (snapshot, error) -> {
+                if (requestPage != page || modelsListener == null || error != null || snapshot == null
+                        || snapshot.getMetadata().isFromCache()) {
+                    return;
+                }
+                Set<String> available = new HashSet<>();
+                for (DocumentSnapshot model : snapshot) {
+                    if (!Boolean.TRUE.equals(model.get("arquivado"))
+                            && model.get("itens") instanceof List<?> items && !items.isEmpty()) {
+                        available.add(model.getId());
+                    }
+                }
+                adapter.showAvailability(available);
+            });
+        }
     }
 
     private void loadChecklist(String id, Bundle restored) {
@@ -418,6 +459,10 @@ final class ChecklistWorkspace {
                 showLoadError(message, id, restored, "Máquina indisponível. Confira o cadastro e a conexão.");
                 return;
             }
+            if (Boolean.TRUE.equals(machine.get("arquivada"))) {
+                message.setText(R.string.machine_status_archived);
+                return;
+            }
             if (InspectionStore.BLOCKED.equals(machine.get("status")) && operationId == null) {
 
                 String motivo = machine.getString("motivoBloqueio");
@@ -441,8 +486,9 @@ final class ChecklistWorkspace {
                     return;
                 }
                 var model = modelTask.getResult();
-                if (!(model.get("itens") instanceof List<?> items) || items.isEmpty()) {
-                    message.setText("Esta máquina ainda não tem um modelo de checklist.");
+                if (Boolean.TRUE.equals(model.get("arquivado"))
+                        || !(model.get("itens") instanceof List<?> items) || items.isEmpty()) {
+                    message.setText(R.string.machine_questionnaire_pending);
                     return;
                 }
                 message.setVisibility(View.GONE);
@@ -451,8 +497,13 @@ final class ChecklistWorkspace {
                 title.setTextSize(28);
                 title.setTypeface(title.getTypeface(), Typeface.BOLD);
                 checklistType = type;
+                checklistVersion = String.valueOf(model.get("atualizadoEm"));
                 Bundle matchingDraft = restored != null && type.equals(restored.getString("checklistType"))
+                        && checklistVersion.equals(restored.getString("checklistVersion"))
                         ? restored : null;
+                if (matchingDraft == null) {
+                    operationId = null;
+                }
                 for (int i = 0; i < items.size(); i++) {
                     if (!(items.get(i) instanceof Map<?, ?> item)
                             || !(item.get("texto") instanceof String text)
@@ -618,6 +669,8 @@ final class ChecklistWorkspace {
                                 "A máquina já está bloqueada. Aguarde a liberação.", true);
                         case MODEL_CHANGED -> showChecklistFeedback(validation,
                                 "O modelo mudou. Volte e abra o checklist novamente.", true);
+                        case MACHINE_ARCHIVED -> showChecklistFeedback(validation,
+                                "A máquina foi arquivada. Volte à lista de máquinas.", true);
                         default -> throw new IllegalStateException("Resultado inesperado");
                     }
                 });
@@ -659,7 +712,8 @@ final class ChecklistWorkspace {
                             && !machine.getMetadata().isFromCache();
                     Object name = current ? machine.get("nome") : null;
                     title.setText("Histórico · " + (name instanceof String label ? label : id));
-                    boolean blocked = current && InspectionStore.BLOCKED.equals(machine.get("status"));
+                    boolean blocked = current && !Boolean.TRUE.equals(machine.get("arquivada"))
+                            && InspectionStore.BLOCKED.equals(machine.get("status"));
                     unlock.setVisibility(blocked ? View.VISIBLE : View.GONE);
                 });
         machinesListener = db.collection("inspecoes")
@@ -706,6 +760,10 @@ final class ChecklistWorkspace {
                 return;
             }
             DocumentSnapshot machine = task.getResult();
+            if (Boolean.TRUE.equals(machine.get("arquivada"))) {
+                status.setText(R.string.machine_status_archived);
+                return;
+            }
             if (!InspectionStore.BLOCKED.equals(machine.get("status"))
                     || !(machine.get("ultimaInspecaoId") instanceof String inspectionId)) {
                 status.setText("Esta máquina já foi liberada ou está sem registro de bloqueio.");
@@ -763,6 +821,7 @@ final class ChecklistWorkspace {
         screen.scrollTo(0, 0);
         modelType = null;
         checklistType = null;
+        checklistVersion = null;
         machineList = false;
         historyScreen = false;
         historyLimit = HISTORY_PAGE_SIZE;
@@ -782,6 +841,10 @@ final class ChecklistWorkspace {
         if (machinesListener != null) {
             machinesListener.remove();
             machinesListener = null;
+        }
+        if (modelsListener != null) {
+            modelsListener.remove();
+            modelsListener = null;
         }
     }
 
@@ -823,6 +886,9 @@ final class ChecklistWorkspace {
     }
 
     private static MachineStatus dailyStatus(DocumentSnapshot machine) {
+        if (Boolean.TRUE.equals(machine.get("arquivada"))) {
+            return MachineStatus.ARCHIVED;
+        }
         if (InspectionStore.BLOCKED.equals(machine.get("status"))) {
             return MachineStatus.BLOCKED;
         }
@@ -915,10 +981,18 @@ final class ChecklistWorkspace {
 
     private final class MachineAdapter extends ListAdapter<DocumentSnapshot, MachineHolder> {
         private final boolean supervisor;
+        private Set<String> readyTypes;
 
         MachineAdapter(boolean supervisor) {
             super(MACHINE_DIFF);
             this.supervisor = supervisor;
+        }
+
+        void showAvailability(Set<String> available) {
+            if (!available.equals(readyTypes)) {
+                readyTypes = available;
+                notifyItemRangeChanged(0, getItemCount());
+            }
         }
 
         @Override
@@ -936,6 +1010,10 @@ final class ChecklistWorkspace {
                 type = Character.toUpperCase(type.charAt(0)) + type.substring(1);
             }
             MachineStatus status = dailyStatus(machine);
+            if (readyTypes != null && status != MachineStatus.BLOCKED
+                    && !readyTypes.contains(machine.get("tipo"))) {
+                status = MachineStatus.QUESTIONNAIRE_PENDING;
+            }
             String statusLabel = activity.getString(status.label);
             holder.name.setText(name);
             holder.type.setText(type);

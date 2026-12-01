@@ -27,7 +27,8 @@
     <string name="administrator">Administrador</string>
     <string name="admin_machines">Máquinas e questionários</string>
     <string name="admin_access_requests">Solicitações de acesso</string>
-    <string name="admin_features_unavailable">Os controles de gerenciamento ainda não estão disponíveis nesta versão.</string>
+    <string name="machine_status_archived">Arquivada</string>
+    <string name="machine_questionnaire_pending">Aguardando questionário</string>
     <string name="machine_status_today">Situação das máquinas</string>
     <string name="machine_today">Hoje</string>
     <string name="machine_picker_title">Escolha uma máquina</string>

@@ -17,6 +17,7 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.Source;
 
@@ -85,7 +86,8 @@ final class AdminWorkspace {
                 return;
             }
             if (!task.isSuccessful()) {
-                loading.setText("Não foi possível carregar o cadastro. Atualize a lista e tente novamente.");
+                showLoadFailure(loading, "Não foi possível carregar o cadastro. Atualize a lista e tente novamente.",
+                        types, machines, models);
                 return;
             }
             panel.removeView(loading);
@@ -267,7 +269,8 @@ final class AdminWorkspace {
                 return;
             }
             if (!task.isSuccessful()) {
-                loading.setText("Não foi possível consultar as contas. Atualize a lista e tente novamente.");
+                showLoadFailure(loading, "Não foi possível consultar as contas. Atualize a lista e tente novamente.",
+                        requests, profiles);
                 return;
             }
             panel.removeView(loading);
@@ -379,9 +382,24 @@ final class AdminWorkspace {
                 showResult.accept(success);
             } else {
                 button.setEnabled(true);
-                feedback.setText(task.isSuccessful() ? conflict : "Não foi possível salvar. Confira a conexão e as permissões.");
+                if (task.isSuccessful()) {
+                    feedback.setText(conflict);
+                } else {
+                    showLoadFailure(feedback, "Não foi possível salvar. Confira a conexão e tente novamente.", task);
+                }
             }
         });
+    }
+
+    private void showLoadFailure(TextView feedback, String defaultMessage, Task<?>... tasks) {
+        for (Task<?> task : tasks) {
+            if (task.getException() instanceof FirebaseFirestoreException error
+                    && error.getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                feedback.setText(R.string.access_rules_required);
+                return;
+            }
+        }
+        feedback.setText(defaultMessage);
     }
 
     private void confirm(String title, String detail, String action, Runnable onConfirm) {

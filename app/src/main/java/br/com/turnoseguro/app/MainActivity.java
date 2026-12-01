@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.util.Patterns;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -18,6 +19,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.MetadataChanges;
 
@@ -179,6 +181,11 @@ public final class MainActivity extends Activity {
         adminWorkspace.hide();
         pendingAccess.hide();
         FirebaseUser user = firebaseAuth.getCurrentUser();
+        View focused = getCurrentFocus();
+        if (user != null && (focused == email || focused == password)) {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            focused.clearFocus();
+        }
         authForm.setVisibility(user == null ? View.VISIBLE : View.GONE);
         account.setVisibility(user == null ? View.GONE : View.VISIBLE);
         if (user == null) {
@@ -207,7 +214,8 @@ public final class MainActivity extends Activity {
                         adminWorkspace.hide();
                         pendingAccess.hide();
                         workspace.pause();
-                        accountMessage.setText(R.string.profile_unavailable);
+                        accountMessage.setText(error != null && error.getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                                ? R.string.profile_permission_denied : R.string.profile_unavailable);
                         return;
                     }
 

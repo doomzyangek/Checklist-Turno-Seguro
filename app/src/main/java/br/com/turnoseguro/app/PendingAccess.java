@@ -7,6 +7,7 @@ import android.widget.TextView;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -119,7 +120,10 @@ final class PendingAccess {
                 return;
             }
             if (!task.isSuccessful()) {
-                showFailure();
+                Exception error = task.getException();
+                showFailure(error instanceof FirebaseFirestoreException firestoreError
+                        && firestoreError.getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                        ? R.string.access_rules_required : R.string.access_update_failed);
                 return;
             }
             setBusy(false);
@@ -152,9 +156,13 @@ final class PendingAccess {
     }
 
     private void showFailure() {
+        showFailure(R.string.access_update_failed);
+    }
+
+    private void showFailure(int message) {
         setBusy(false);
         resend.setVisibility(View.GONE);
-        status.setText(R.string.access_update_failed);
+        status.setText(message);
     }
 
     private void setBusy(boolean busy) {

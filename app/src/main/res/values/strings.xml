@@ -21,6 +21,7 @@
     <string name="account_title">Minha conta</string>
     <string name="loading_profile">Consultando o perfil…</string>
     <string name="profile_unavailable">Não foi possível confirmar seu perfil. Verifique a conexão ou fale com a equipe do projeto.</string>
+    <string name="profile_permission_denied">O Firestore bloqueou a leitura do perfil. Peça à equipe do projeto para conferir as regras publicadas.</string>
     <string name="profile_pending">Seu acesso está pendente. Solicite à equipe do projeto a configuração do seu perfil.</string>
     <string name="operator">Operador</string>
     <string name="supervisor">Supervisor</string>
@@ -39,6 +40,7 @@
     <string name="access_email_sent">Abra o link no seu e-mail. Depois, volte e toque em Verificar situação.</string>
     <string name="access_email_failed">Não foi possível enviar a confirmação. Tente novamente em instantes.</string>
     <string name="access_update_failed">Não foi possível consultar a solicitação. Tente novamente.</string>
+    <string name="access_rules_required">O Firestore bloqueou esta operação. Peça à equipe do projeto para conferir as regras da versão 0.2.0.</string>
     <string name="machine_status_archived">Arquivada</string>
     <string name="machine_questionnaire_pending">Aguardando questionário</string>
     <string name="machine_status_today">Situação das máquinas</string>

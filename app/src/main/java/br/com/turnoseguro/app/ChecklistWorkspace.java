@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputFilter;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -16,7 +17,9 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.firebase.Timestamp;
@@ -38,6 +41,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 final class ChecklistWorkspace {
     private static final int MAX_ITEMS = 10;
@@ -49,6 +53,34 @@ final class ChecklistWorkspace {
 
     private record ModelRow(EditText text, CheckBox critical, Button remove) {}
     private record AnswerRow(RadioGroup options, EditText observation, boolean critical) {}
+
+    private enum MachineStatus {
+        RELEASED(R.string.machine_status_released, R.color.released_green, R.color.released_text),
+        BLOCKED(R.string.machine_status_blocked, R.color.blocked_red, R.color.error_text),
+        PENDING(R.string.machine_status_pending, R.color.status_neutral, R.color.text_primary);
+
+        private final int label;
+        private final int background;
+        private final int foreground;
+
+        MachineStatus(int label, int background, int foreground) {
+            this.label = label;
+            this.background = background;
+            this.foreground = foreground;
+        }
+    }
+
+    private static final DiffUtil.ItemCallback<DocumentSnapshot> MACHINE_DIFF = new DiffUtil.ItemCallback<>() {
+        @Override
+        public boolean areItemsTheSame(DocumentSnapshot oldItem, DocumentSnapshot newItem) {
+            return oldItem.getId().equals(newItem.getId());
+        }
+
+        @Override
+        public boolean areContentsTheSame(DocumentSnapshot oldItem, DocumentSnapshot newItem) {
+            return Objects.equals(oldItem.getData(), newItem.getData());
+        }
+    };
 
     private final Handler clock = new Handler(Looper.getMainLooper());
     private final Runnable refreshDay = () -> showMachines();
@@ -306,30 +338,39 @@ final class ChecklistWorkspace {
         draft = null;
         machineList = true;
         boolean supervisor = "supervisor".equals(role);
+        TextView title = heading(activity.getString(supervisor
+                ? R.string.machine_status_today : R.string.machine_picker_title));
+        title.setTextSize(24);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         if (supervisor) {
-            button(panel, "Cadastrar modelo").setOnClickListener(view -> showModelEditor(null));
-        }
-        heading(supervisor ? "Situação das máquinas hoje" : "Escolha uma máquina");
-        if (supervisor) {
-            message().setText("Selecione uma máquina para ver o histórico.");
+            TextView subtitle = message();
+            subtitle.setText(R.string.machine_today);
+            subtitle.setTextColor(activity.getColor(R.color.text_secondary));
+            Button addModel = new Button(activity, null, 0, R.style.Widget_TurnoSeguro_OutlineButton);
+            addModel.setText(R.string.create_model);
+            addModel.setOnClickListener(view -> showModelEditor(null));
+            LinearLayout.LayoutParams actionLayout = new LinearLayout.LayoutParams(-1, -2);
+            actionLayout.topMargin = (int) (12 * panel.getResources().getDisplayMetrics().density);
+            panel.addView(addModel, actionLayout);
         }
         if (!feedback.isEmpty()) {
             message().setText(feedback);
         }
         TextView message = message();
         message.setText("Carregando máquinas…");
+        message.setTextColor(activity.getColor(R.color.text_secondary));
         RecyclerView list = new RecyclerView(activity);
         list.setLayoutManager(new LinearLayoutManager(activity));
         list.setNestedScrollingEnabled(false);
+        MachineAdapter adapter = new MachineAdapter(supervisor);
+        list.setAdapter(adapter);
         panel.addView(list, new LinearLayout.LayoutParams(-1, -2));
         if (panel.getVisibility() != View.VISIBLE) {
             return;
         }
-        if (supervisor) {
-            ZonedDateTime now = ZonedDateTime.now(FACTORY_ZONE);
-            ZonedDateTime midnight = now.toLocalDate().plusDays(1).atStartOfDay(FACTORY_ZONE);
-            clock.postDelayed(refreshDay, Duration.between(now, midnight).toMillis() + 100);
-        }
+        ZonedDateTime now = ZonedDateTime.now(FACTORY_ZONE);
+        ZonedDateTime midnight = now.toLocalDate().plusDays(1).atStartOfDay(FACTORY_ZONE);
+        clock.postDelayed(refreshDay, Duration.between(now, midnight).toMillis() + 100);
         int requestPage = page;
         machinesListener = db.collection("maquinas").orderBy("nome")
                 .addSnapshotListener(MetadataChanges.INCLUDE, (snapshot, error) -> {
@@ -337,18 +378,17 @@ final class ChecklistWorkspace {
                         return;
                     }
                     if (error != null || snapshot == null) {
+                        message.setVisibility(View.VISIBLE);
                         message.setText("Não foi possível carregar as máquinas.");
-                        list.setAdapter(null);
+                        adapter.submitList(Collections.emptyList());
                         return;
                     }
-                    message.setText(snapshot.getMetadata().isFromCache()
+                    boolean fromCache = snapshot.getMetadata().isFromCache();
+                    message.setText(fromCache
                             ? "Aguardando dados atualizados do Firestore…"
                             : snapshot.isEmpty() ? "Nenhuma máquina cadastrada." : "");
-                    if (snapshot.getMetadata().isFromCache()) {
-                        list.setAdapter(null);
-                        return;
-                    }
-                    list.setAdapter(new MachineAdapter(snapshot.getDocuments()));
+                    message.setVisibility(fromCache || snapshot.isEmpty() ? View.VISIBLE : View.GONE);
+                    adapter.submitList(fromCache ? Collections.emptyList() : snapshot.getDocuments());
                 });
     }
 
@@ -709,17 +749,17 @@ final class ChecklistWorkspace {
         return field;
     }
 
-    private static String dailyStatus(DocumentSnapshot machine) {
+    private static MachineStatus dailyStatus(DocumentSnapshot machine) {
         if (InspectionStore.BLOCKED.equals(machine.get("status"))) {
-            return "Bloqueada";
+            return MachineStatus.BLOCKED;
         }
         Object inspectedAt = machine.get("ultimaInspecaoEm");
         if (InspectionStore.RELEASED.equals(machine.get("status"))
                 && inspectedAt instanceof Timestamp time
                 && LocalDate.now(FACTORY_ZONE).equals(time.toDate().toInstant().atZone(FACTORY_ZONE).toLocalDate())) {
-            return "Liberada";
+            return MachineStatus.RELEASED;
         }
-        return "Sem inspeção";
+        return MachineStatus.PENDING;
     }
 
     private final class HistoryAdapter extends RecyclerView.Adapter<HistoryHolder> {
@@ -800,47 +840,55 @@ final class ChecklistWorkspace {
         }
     }
 
-    private final class MachineAdapter extends RecyclerView.Adapter<MachineHolder> {
-        private final List<DocumentSnapshot> machines;
+    private final class MachineAdapter extends ListAdapter<DocumentSnapshot, MachineHolder> {
+        private final boolean supervisor;
 
-        MachineAdapter(List<DocumentSnapshot> machines) {
-            this.machines = machines;
+        MachineAdapter(boolean supervisor) {
+            super(MACHINE_DIFF);
+            this.supervisor = supervisor;
         }
 
         @Override
         public MachineHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            Button button = new Button(parent.getContext());
-            button.setAllCaps(false);
-            button.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
-            return new MachineHolder(button);
+            View card = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_machine_card, parent, false);
+            return new MachineHolder(card);
         }
 
         @Override
         public void onBindViewHolder(MachineHolder holder, int position) {
-            DocumentSnapshot machine = machines.get(position);
-            Object name = machine.get("nome");
-            String label = name instanceof String text ? text : machine.getId();
-            boolean blocked = InspectionStore.BLOCKED.equals(machine.get("status"));
-            boolean supervisor = "supervisor".equals(role);
-            String status = dailyStatus(machine);
-            String motivo = machine.getString("motivoBloqueio");
-
-            // Operador e supervisor veem os 3 status do dia: Liberada, Bloqueada ou Sem inspeção
-            String buttonText = label + " · " + status;
-
-            if (blocked) {
-                buttonText += "\nMotivo do bloqueio: "
-                        + (motivo != null && !motivo.isEmpty()
-                        ? motivo : "Não informado");
+            DocumentSnapshot machine = getItem(position);
+            String name = machine.get("nome") instanceof String text ? text : machine.getId();
+            String type = machine.get("tipo") instanceof String value ? value.trim().replace('-', ' ') : "";
+            if (!type.isEmpty()) {
+                type = Character.toUpperCase(type.charAt(0)) + type.substring(1);
             }
+            MachineStatus status = dailyStatus(machine);
+            String statusLabel = activity.getString(status.label);
+            holder.name.setText(name);
+            holder.type.setText(type);
+            holder.type.setVisibility(type.isEmpty() ? View.GONE : View.VISIBLE);
+            holder.status.setText(statusLabel);
+            holder.status.setBackgroundTintList(ColorStateList.valueOf(activity.getColor(status.background)));
+            holder.status.setTextColor(activity.getColor(status.foreground));
 
-            holder.button.setText(buttonText);
-            int background = blocked ? R.color.blocked_red
-                    : "Liberada".equals(status) ? R.color.released_green
-                    : R.color.surface;
-            holder.button.setBackgroundTintList(ColorStateList.valueOf(activity.getColor(background)));
-            holder.button.setTextColor(activity.getColor(R.color.text_primary));
-            holder.button.setOnClickListener(view -> {
+            boolean blocked = status == MachineStatus.BLOCKED;
+            String reason = "";
+            if (blocked) {
+                Object stored = machine.get("motivoBloqueio");
+                String detail = stored instanceof String value && !value.trim().isEmpty()
+                        ? value : activity.getString(R.string.machine_block_reason_missing);
+                reason = activity.getString(R.string.machine_block_reason, detail);
+            }
+            holder.reason.setText(reason);
+            holder.reason.setVisibility(blocked ? View.VISIBLE : View.GONE);
+
+            String description = type.isEmpty()
+                    ? activity.getString(R.string.machine_card_accessibility, name, statusLabel)
+                    : activity.getString(R.string.machine_card_accessibility_with_type, name, type, statusLabel);
+            holder.itemView.setContentDescription(blocked
+                    ? activity.getString(R.string.machine_card_accessibility_reason, description, reason)
+                    : description);
+            holder.itemView.setOnClickListener(view -> {
                 if (supervisor) {
                     showHistory(machine.getId(), HISTORY_PAGE_SIZE);
                 } else {
@@ -849,18 +897,20 @@ final class ChecklistWorkspace {
             });
         }
 
-        @Override
-        public int getItemCount() {
-            return machines.size();
-        }
     }
 
     private static final class MachineHolder extends RecyclerView.ViewHolder {
-        private final Button button;
+        private final TextView name;
+        private final TextView type;
+        private final TextView status;
+        private final TextView reason;
 
-        MachineHolder(Button button) {
-            super(button);
-            this.button = button;
+        MachineHolder(View card) {
+            super(card);
+            name = card.findViewById(R.id.machine_name);
+            type = card.findViewById(R.id.machine_type);
+            status = card.findViewById(R.id.machine_status);
+            reason = card.findViewById(R.id.machine_reason);
         }
     }
 }

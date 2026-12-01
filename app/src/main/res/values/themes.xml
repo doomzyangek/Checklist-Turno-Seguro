@@ -55,6 +55,11 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <style name="Widget.TurnoSeguro.OutlineButton" parent="Widget.TurnoSeguro.PrimaryButton">
+        <item name="android:background">@drawable/turno_outline_button</item>
+        <item name="android:textColor">@color/turno_action_label</item>
+    </style>
+
     <style name="Widget.TurnoSeguro.CredentialField" parent="@android:style/Widget.Material.EditText">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

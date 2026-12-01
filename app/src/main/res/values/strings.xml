@@ -24,4 +24,16 @@
     <string name="profile_pending">Seu acesso está pendente. Solicite à equipe do projeto a configuração do seu perfil.</string>
     <string name="operator">Operador</string>
     <string name="supervisor">Supervisor</string>
+    <string name="machine_status_today">Situação das máquinas</string>
+    <string name="machine_today">Hoje</string>
+    <string name="machine_picker_title">Escolha uma máquina</string>
+    <string name="create_model">Cadastrar modelo</string>
+    <string name="machine_status_released">Liberada</string>
+    <string name="machine_status_blocked">Bloqueada</string>
+    <string name="machine_status_pending">Sem inspeção</string>
+    <string name="machine_block_reason">Motivo do bloqueio: %1$s</string>
+    <string name="machine_block_reason_missing">Não informado</string>
+    <string name="machine_card_accessibility">%1$s. %2$s.</string>
+    <string name="machine_card_accessibility_with_type">%1$s. %2$s. %3$s.</string>
+    <string name="machine_card_accessibility_reason">%1$s %2$s</string>
 </resources>

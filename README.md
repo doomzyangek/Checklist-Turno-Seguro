@@ -40,9 +40,16 @@ Prints feitos no APK de debug 0.1.0, num Android 13 (Pixel 7). Cada história gu
 | Cadastro de modelo (supervisor) | <img src="DOCS/evidencias/c1-c2/b3-modelo-preenchido.png" width="200" alt="Cadastro do modelo torno"> |
 | Checklist da máquina (operador) | <img src="DOCS/evidencias/c1-c2/c2-formulario.png" width="200" alt="Checklist da Torno 01"> |
 | Observação obrigatória | <img src="DOCS/evidencias/c1-c2/c5-rotacao-formulario.png" width="320" alt="Item não conforme com observação"> |
-| Painel do dia (supervisor) | _(adicionar com os testes da C5)_ |
-| Histórico da máquina | _(adicionar com os testes da C6)_ |
-| Desbloqueio com justificativa | _(adicionar com os testes da C4)_ |
+| Painel do dia (supervisor) | <img src="DOCS/evidencias/prensa%20bloqueada.jpeg" width="200" alt="Painel diário com a prensa bloqueada"> |
+| Histórico da máquina | <img src="DOCS/evidencias/historico%20de%20prensa.jpeg" width="200" alt="Histórico de inspeções da prensa"> |
+| Desbloqueio com justificativa | [Vídeo da liberação justificada](DOCS/evidencias/c4/C4-04-liberacao-justificada.mp4) |
+
+## Entrega
+
+- [APK de debug 0.2.0](https://github.com/doomzyangek/Checklist-Turno-Seguro/releases/tag/v0.2.0)
+- [Slides em PDF](DOCS/Apresentacao_Turno_Seguro.pdf) e [roteiro da demonstração](DOCS/Roteiro_Demonstracao.md)
+- [Checklist CORE e núcleo comum](DOCS/Checklist_CORE_e_Nucleo_Comum.docx)
+- [Quadro CORE no GitHub Projects](https://github.com/users/doomzyangek/projects/1/views/2)
 
 ## Desenvolvimento local
 

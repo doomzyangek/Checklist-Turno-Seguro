@@ -47,8 +47,9 @@ Prints feitos no APK de debug 0.1.0, num Android 13 (Pixel 7). Cada história gu
 ## Entrega
 
 - [APK de debug 0.2.0](https://github.com/doomzyangek/Checklist-Turno-Seguro/releases/tag/v0.2.0)
-- [Slides em PDF](DOCS/Apresentacao_Turno_Seguro.pdf) e [roteiro da demonstração](DOCS/Roteiro_Demonstracao.md)
+- [Slides em PDF](DOCS/Slides_Turno_Seguro.pdf) e [roteiro da demonstração](DOCS/Roteiro_Demonstracao.md)
 - [Checklist CORE e núcleo comum](DOCS/Checklist_CORE_e_Nucleo_Comum.docx)
+- [Vídeo da demonstração no Drive](https://drive.google.com/file/d/16439u6AM0k3KFwrzv7Z5WX9jCPahxUkG/view)
 - [Quadro CORE no GitHub Projects](https://github.com/users/doomzyangek/projects/1/views/2)
 
 ## Desenvolvimento local
